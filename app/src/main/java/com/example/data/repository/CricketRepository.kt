@@ -25,6 +25,7 @@ import com.example.data.model.UserRole
 import com.example.data.model.WicketType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import java.util.UUID
@@ -60,6 +61,10 @@ class CricketRepository(
 
     suspend fun ensureSeeded() {
         DatabaseSeeder.seedIfEmpty(dao)
+        val loggedInId = sessionManager.currentUserId.first()
+        if (loggedInId != null && loggedInId in DatabaseSeeder.legacyBotUserIds) {
+            sessionManager.setLoggedInUser(null)
+        }
     }
 
     // --- Authentication & Registration ---
@@ -128,16 +133,6 @@ class CricketRepository(
             playerId = createdPlayerId
         )
         dao.insertUser(user)
-        sessionManager.setLoggedInUser(user.id)
-        return Result.success(user)
-    }
-
-    suspend fun quickLoginDemo(userId: String): Result<UserEntity> {
-        val user = dao.getUserById(userId)
-            ?: return Result.failure(IllegalStateException("Demo user not found."))
-        if (user.isSuspended) {
-            return Result.failure(IllegalStateException("This account is suspended by an administrator."))
-        }
         sessionManager.setLoggedInUser(user.id)
         return Result.success(user)
     }

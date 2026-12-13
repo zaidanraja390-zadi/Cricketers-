@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,20 +12,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SportsCricket
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,20 +60,19 @@ import com.example.R
 import com.example.data.model.TeamEntity
 import com.example.data.model.UserRole
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuthScreen(
     teams: List<TeamEntity>,
     authError: String?,
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String, UserRole, String?) -> Unit,
-    onQuickDemoLogin: (String) -> Unit,
     onClearError: () -> Unit
 ) {
     var modeIndex by remember { mutableIntStateOf(0) } // 0 = Sign In, 1 = Register
     var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("captain@pitchpulse.app") }
-    var password by remember { mutableStateOf("cricket123") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var selectedRole by remember { mutableStateOf(UserRole.CAPTAIN) }
     var selectedTeamId by remember(teams) { mutableStateOf(teams.firstOrNull()?.id) }
     var teamDropdownExpanded by remember { mutableStateOf(false) }
@@ -161,10 +154,6 @@ fun AuthScreen(
                                 onClick = {
                                     modeIndex = idx
                                     onClearError()
-                                    if (idx == 1 && email == "captain@pitchpulse.app") {
-                                        email = ""
-                                        password = ""
-                                    }
                                 },
                                 shape = SegmentedButtonDefaults.itemShape(index = idx, count = 2)
                             ) {
@@ -299,54 +288,6 @@ fun AuthScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Card(
-                modifier = Modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Instant Role Switcher (Demo Accounts)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Explore Captain, Player, or Admin permissions with pre-seeded squads and live matches.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        AssistChip(
-                            onClick = { onQuickDemoLogin("usr_captain_1") },
-                            label = { Text("Captain: Aarav") },
-                            leadingIcon = { Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            modifier = Modifier.testTag("demo_captain_chip")
-                        )
-                        AssistChip(
-                            onClick = { onQuickDemoLogin("usr_player_1") },
-                            label = { Text("Player: Rohan") },
-                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            modifier = Modifier.testTag("demo_player_chip")
-                        )
-                        AssistChip(
-                            onClick = { onQuickDemoLogin("usr_admin_1") },
-                            label = { Text("Admin: Zaidan") },
-                            leadingIcon = { Icon(Icons.Default.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            modifier = Modifier.testTag("demo_admin_chip")
-                        )
-                    }
-                }
-            }
         }
     }
 }

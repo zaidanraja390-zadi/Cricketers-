@@ -2,8 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,8 +20,6 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -47,7 +43,6 @@ import com.example.ui.components.StatusPill
 import com.example.ui.components.TeamCrestAvatar
 import com.example.viewmodel.AppUiState
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
     uiState: AppUiState,
@@ -55,7 +50,6 @@ fun ProfileScreen(
     onOpenAdminPanel: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenNotifications: () -> Unit,
-    onSwitchDemoUser: (String) -> Unit,
     onSignOut: () -> Unit
 ) {
     val user = uiState.currentUser
@@ -118,32 +112,6 @@ fun ProfileScreen(
                     Icon(Icons.Default.Notifications, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Notifications (${uiState.unreadNotificationCount} unread)")
-                }
-            }
-        }
-
-        item {
-            Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Switch Role Perspective", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("Test Captain, Player, and Admin permissions instantaneously.", style = MaterialTheme.typography.bodySmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AssistChip(
-                            onClick = { onSwitchDemoUser("usr_captain_1") },
-                            label = { Text("Captain (Aarav)") },
-                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        )
-                        AssistChip(
-                            onClick = { onSwitchDemoUser("usr_player_1") },
-                            label = { Text("Player (Rohan)") },
-                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        )
-                        AssistChip(
-                            onClick = { onSwitchDemoUser("usr_admin_1") },
-                            label = { Text("Admin (Zaidan)") },
-                            leadingIcon = { Icon(Icons.Default.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        )
-                    }
                 }
             }
         }

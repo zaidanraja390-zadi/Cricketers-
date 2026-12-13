@@ -119,8 +119,12 @@ fun FindTeamsScreen(
         if (filteredTeams.isEmpty()) {
             Box(modifier = Modifier.padding(16.dp)) {
                 EmptyStateCard(
-                    title = "No Teams Matched",
-                    subtitle = "Try clearing your search or category filter."
+                    title = if (uiState.teams.isEmpty()) "No Registered Teams Yet" else "No Teams Matched",
+                    subtitle = if (uiState.teams.isEmpty()) {
+                        "Genuine cricket teams registered by captains will appear here."
+                    } else {
+                        "Try clearing your search or category filter."
+                    }
                 )
             }
         } else {

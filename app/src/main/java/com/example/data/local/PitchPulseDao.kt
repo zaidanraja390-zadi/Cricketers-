@@ -192,4 +192,32 @@ interface PitchPulseDao {
 
     @Query("UPDATE content_reports SET status = :status WHERE id = :reportId")
     suspend fun updateReportStatus(reportId: String, status: String)
+
+    // Purge legacy seeded demo/bot records
+    @Query("DELETE FROM users WHERE id IN (:ids)")
+    suspend fun deleteUsersByIds(ids: List<String>)
+
+    @Query("DELETE FROM teams WHERE id IN (:ids)")
+    suspend fun deleteTeamsByIds(ids: List<String>)
+
+    @Query("DELETE FROM players WHERE id IN (:ids)")
+    suspend fun deletePlayersByIds(ids: List<String>)
+
+    @Query("DELETE FROM matches WHERE id IN (:ids)")
+    suspend fun deleteMatchesByIds(ids: List<String>)
+
+    @Query("DELETE FROM ball_events WHERE id IN (:ids)")
+    suspend fun deleteBallEventsByIds(ids: List<String>)
+
+    @Query("DELETE FROM player_match_stats WHERE id IN (:ids)")
+    suspend fun deleteMatchStatsByIds(ids: List<String>)
+
+    @Query("DELETE FROM chat_messages WHERE id IN (:ids)")
+    suspend fun deleteMessagesByIds(ids: List<String>)
+
+    @Query("DELETE FROM notifications WHERE id IN (:ids)")
+    suspend fun deleteNotificationsByIds(ids: List<String>)
+
+    @Query("DELETE FROM content_reports WHERE id IN (:ids)")
+    suspend fun deleteReportsByIds(ids: List<String>)
 }

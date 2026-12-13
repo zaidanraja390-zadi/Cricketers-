@@ -7,6 +7,7 @@ import com.example.data.local.PitchPulseDatabase
 import com.example.data.model.ExtraType
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchStatus
+import com.example.data.model.PlayerRole
 import com.example.data.model.TeamCategory
 import com.example.data.model.TossDecision
 import com.example.data.model.UserRole
@@ -53,20 +54,32 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `seeding login unique team and live scoring flow work`() = runBlocking {
+    fun `no bots seeded and genuine registration unique team and live scoring work`() = runBlocking {
         repo.ensureSeeded()
-        val loginRes = repo.login("captain@pitchpulse.app", "cricket123")
-        assertTrue(loginRes.isSuccess)
-        val captain = loginRes.getOrThrow()
-        assertEquals(UserRole.CAPTAIN.name, captain.role)
+        assertTrue(repo.allUsers.first().isEmpty())
+        assertTrue(repo.allTeams.first().isEmpty())
+
+        // Register two genuine captains and teams
+        val cap1 = repo.register("Real Captain One", "cap1@example.com", "secret12", UserRole.CAPTAIN).getOrThrow()
+        val home = repo.registerOrUpdateTeam(
+            existingTeamId = null,
+            name = "City Strikers",
+            location = "Central Oval",
+            category = TeamCategory.T20,
+            captain = cap1,
+            captainPhone = "555-0101",
+            description = "Genuine club side",
+            logoColorHex = 0xFF0D4A2E,
+            logoUri = null
+        ).getOrThrow()
 
         // Unique team name validation
         val dupTeam = repo.registerOrUpdateTeam(
             existingTeamId = null,
-            name = "Royal Strikers",
+            name = "City Strikers",
             location = "Test Oval",
             category = TeamCategory.T20,
-            captain = captain,
+            captain = cap1,
             captainPhone = "555-0100",
             description = "Duplicate test",
             logoColorHex = 0xFF0D4A2E,
@@ -74,14 +87,26 @@ class ExampleRobolectricTest {
         )
         assertTrue(dupTeam.isFailure)
 
+        val cap2 = repo.register("Real Captain Two", "cap2@example.com", "secret12", UserRole.CAPTAIN).getOrThrow()
+        val away = repo.registerOrUpdateTeam(
+            existingTeamId = null,
+            name = "Metro Challengers",
+            location = "Metro Park",
+            category = TeamCategory.T20,
+            captain = cap2,
+            captainPhone = "555-0102",
+            description = "Challenger club",
+            logoColorHex = 0xFF155E75,
+            logoUri = null
+        ).getOrThrow()
+
+        repo.savePlayer(null, away.id, "Metro Bowler", 99, PlayerRole.BOWLER, "Right-hand bat", "Right-arm fast", null, false).getOrThrow()
+
         // Matchmaking -> Toss -> Live Scoring -> Undo
-        val teams = repo.allTeams.first()
-        val home = teams.first { it.id == "team_royal" }
-        val away = teams.first { it.id == "team_mavericks" }
         val inviteRes = repo.sendMatchInvitation(
             challengerTeam = home,
             opponentTeam = away,
-            proposerUser = captain,
+            proposerUser = cap1,
             format = MatchFormat.T20,
             oversPerSide = 20,
             scheduledAtMillis = System.currentTimeMillis() + 86400_000L,

@@ -158,15 +158,6 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         }
     }
 
-    fun quickDemoLogin(userId: String) {
-        viewModelScope.launch {
-            _authError.value = null
-            repository.quickLoginDemo(userId).onFailure {
-                _authError.value = it.message ?: "Demo sign-in failed."
-            }
-        }
-    }
-
     fun logout() {
         repository.logout()
     }

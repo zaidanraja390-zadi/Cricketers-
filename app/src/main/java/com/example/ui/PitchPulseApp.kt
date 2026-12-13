@@ -117,7 +117,6 @@ fun PitchPulseApp(viewModel: MainViewModel) {
             authError = authError,
             onLogin = viewModel::login,
             onRegister = viewModel::register,
-            onQuickDemoLogin = viewModel::quickDemoLogin,
             onClearError = viewModel::clearAuthError
         )
         return
@@ -439,7 +438,6 @@ fun PitchPulseApp(viewModel: MainViewModel) {
                             onOpenAdminPanel = { navController.navigate("admin_panel") },
                             onOpenStats = { navController.navigate("stats") },
                             onOpenNotifications = { navController.navigate("notifications") },
-                            onSwitchDemoUser = viewModel::quickDemoLogin,
                             onSignOut = viewModel::logout
                         )
                     }
