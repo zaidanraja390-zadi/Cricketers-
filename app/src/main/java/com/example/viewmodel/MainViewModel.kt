@@ -1,0 +1,430 @@
+package com.example.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.model.ChatMessageEntity
+import com.example.data.model.ChatType
+import com.example.data.model.ContentReportEntity
+import com.example.data.model.ExtraType
+import com.example.data.model.MatchEntity
+import com.example.data.model.MatchFormat
+import com.example.data.model.MatchStatus
+import com.example.data.model.NotificationEntity
+import com.example.data.model.PlayerEntity
+import com.example.data.model.PlayerMatchStatEntity
+import com.example.data.model.PlayerRole
+import com.example.data.model.TeamCategory
+import com.example.data.model.TeamEntity
+import com.example.data.model.TossDecision
+import com.example.data.model.UserEntity
+import com.example.data.model.UserRole
+import com.example.data.model.WicketType
+import com.example.data.repository.CricketRepository
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class AppUiState(
+    val isReady: Boolean = false,
+    val currentUser: UserEntity? = null,
+    val users: List<UserEntity> = emptyList(),
+    val teams: List<TeamEntity> = emptyList(),
+    val players: List<PlayerEntity> = emptyList(),
+    val matches: List<MatchEntity> = emptyList(),
+    val matchStats: List<PlayerMatchStatEntity> = emptyList(),
+    val messages: List<ChatMessageEntity> = emptyList(),
+    val notifications: List<NotificationEntity> = emptyList(),
+    val reports: List<ContentReportEntity> = emptyList()
+) {
+    val myTeam: TeamEntity?
+        get() = currentUser?.teamId?.let { tid -> teams.firstOrNull { it.id == tid } }
+
+    val myTeamPlayers: List<PlayerEntity>
+        get() = myTeam?.let { t -> players.filter { it.teamId == t.id } } ?: emptyList()
+
+    val currentRole: UserRole
+        get() = enumValues<UserRole>().firstOrNull { it.name == currentUser?.role } ?: UserRole.PLAYER
+
+    val unreadNotificationCount: Int
+        get() = notifications.count { !it.isRead }
+
+    val liveMatches: List<MatchEntity>
+        get() = matches.filter { it.status == MatchStatus.LIVE.name }
+
+    fun canScoreMatch(match: MatchEntity): Boolean {
+        val user = currentUser ?: return false
+        if (currentRole == UserRole.ADMIN) return true
+        if (currentRole == UserRole.CAPTAIN && (user.teamId == match.homeTeamId || user.teamId == match.awayTeamId)) {
+            return true
+        }
+        val playerScorer = players.firstOrNull { it.userId == user.id && it.isAuthorizedScorer }
+        if (playerScorer != null && (playerScorer.teamId == match.homeTeamId || playerScorer.teamId == match.awayTeamId)) {
+            return true
+        }
+        return match.authorizedScorerIdsCsv.split(",").any { it.trim() == user.id }
+    }
+
+    fun isCaptainOf(teamId: String): Boolean {
+        val user = currentUser ?: return false
+        return currentRole == UserRole.ADMIN || (currentRole == UserRole.CAPTAIN && user.teamId == teamId)
+    }
+}
+
+class MainViewModel(private val repository: CricketRepository) : ViewModel() {
+
+    private val _seeded = MutableStateFlow(false)
+    private val _authError = MutableStateFlow<String?>(null)
+    val authError: StateFlow<String?> = _authError.asStateFlow()
+
+    private val _toastEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val toastEvents = _toastEvents.asSharedFlow()
+
+    private val coreDataFlow = combine(
+        _seeded,
+        repository.currentUser,
+        repository.allUsers,
+        repository.allTeams,
+        repository.allPlayers
+    ) { seeded, user, users, teams, players ->
+        CoreSlice(seeded, user, users, teams, players)
+    }
+
+    private val activityDataFlow = combine(
+        repository.allMatches,
+        repository.allMatchStats,
+        repository.allMessages,
+        repository.currentNotifications,
+        repository.allReports
+    ) { matches, stats, messages, notifications, reports ->
+        ActivitySlice(matches, stats, messages, notifications, reports)
+    }
+
+    val uiState: StateFlow<AppUiState> = combine(coreDataFlow, activityDataFlow) { core, act ->
+        AppUiState(
+            isReady = core.seeded,
+            currentUser = core.user,
+            users = core.users,
+            teams = core.teams,
+            players = core.players,
+            matches = act.matches,
+            matchStats = act.stats,
+            messages = act.messages,
+            notifications = act.notifications,
+            reports = act.reports
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000L),
+        initialValue = AppUiState()
+    )
+
+    init {
+        viewModelScope.launch {
+            repository.ensureSeeded()
+            _seeded.value = true
+        }
+    }
+
+    fun observeMatch(matchId: String) = repository.observeMatch(matchId)
+    fun observeBallEvents(matchId: String) = repository.observeBallEvents(matchId)
+    fun observeMatchStats(matchId: String) = repository.observeMatchStats(matchId)
+    fun observeMessages(channelId: String) = repository.observeMessages(channelId)
+
+    fun clearAuthError() {
+        _authError.value = null
+    }
+
+    fun login(email: String, password: String) {
+        viewModelScope.launch {
+            _authError.value = null
+            repository.login(email, password).onFailure {
+                _authError.value = it.message ?: "Login failed."
+            }
+        }
+    }
+
+    fun register(name: String, email: String, password: String, role: UserRole, joinTeamId: String?) {
+        viewModelScope.launch {
+            _authError.value = null
+            repository.register(name, email, password, role, joinTeamId).onFailure {
+                _authError.value = it.message ?: "Registration failed."
+            }
+        }
+    }
+
+    fun quickDemoLogin(userId: String) {
+        viewModelScope.launch {
+            _authError.value = null
+            repository.quickLoginDemo(userId).onFailure {
+                _authError.value = it.message ?: "Demo sign-in failed."
+            }
+        }
+    }
+
+    fun logout() {
+        repository.logout()
+    }
+
+    fun saveTeam(
+        existingTeamId: String?,
+        name: String,
+        location: String,
+        category: TeamCategory,
+        captainPhone: String,
+        description: String,
+        logoColorHex: Long,
+        logoUri: String?,
+        onSuccess: () -> Unit = {}
+    ) {
+        val user = uiState.value.currentUser ?: return
+        viewModelScope.launch {
+            repository.registerOrUpdateTeam(
+                existingTeamId, name, location, category, user, captainPhone, description, logoColorHex, logoUri
+            ).onSuccess {
+                _toastEvents.tryEmit(if (existingTeamId == null) "Team '${it.name}' created!" else "Team profile updated.")
+                onSuccess()
+            }.onFailure {
+                _toastEvents.tryEmit(it.message ?: "Could not save team.")
+            }
+        }
+    }
+
+    fun savePlayer(
+        existingPlayerId: String?,
+        teamId: String,
+        name: String,
+        jerseyNumber: Int,
+        role: PlayerRole,
+        battingStyle: String,
+        bowlingStyle: String,
+        photoUri: String?,
+        isAuthorizedScorer: Boolean,
+        onSuccess: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repository.savePlayer(
+                existingPlayerId, teamId, name, jerseyNumber, role, battingStyle, bowlingStyle, photoUri, isAuthorizedScorer
+            ).onSuccess {
+                _toastEvents.tryEmit(if (existingPlayerId == null) "Added ${it.name} to squad." else "Updated ${it.name}.")
+                onSuccess()
+            }.onFailure {
+                _toastEvents.tryEmit(it.message ?: "Could not save player.")
+            }
+        }
+    }
+
+    fun removePlayer(playerId: String, playerName: String) {
+        viewModelScope.launch {
+            repository.removePlayer(playerId)
+            _toastEvents.tryEmit("Removed $playerName from squad.")
+        }
+    }
+
+    fun toggleScorerPermission(playerId: String) {
+        viewModelScope.launch {
+            repository.togglePlayerScorerPermission(playerId)
+                .onSuccess { _toastEvents.tryEmit("Updated scorer permission.") }
+        }
+    }
+
+    fun sendMatchInvite(
+        opponentTeam: TeamEntity,
+        format: MatchFormat,
+        oversPerSide: Int,
+        scheduledAtMillis: Long,
+        venue: String,
+        note: String,
+        onSuccess: () -> Unit = {}
+    ) {
+        val state = uiState.value
+        val myTeam = state.myTeam
+        val user = state.currentUser
+        if (myTeam == null || user == null) {
+            _toastEvents.tryEmit("Register or join a team before sending match challenges.")
+            return
+        }
+        viewModelScope.launch {
+            repository.sendMatchInvitation(myTeam, opponentTeam, user, format, oversPerSide, scheduledAtMillis, venue, note)
+                .onSuccess {
+                    _toastEvents.tryEmit("Match challenge sent to ${opponentTeam.name}!")
+                    onSuccess()
+                }
+                .onFailure { _toastEvents.tryEmit(it.message ?: "Failed to send invite.") }
+        }
+    }
+
+    fun respondToInvite(
+        matchId: String,
+        newStatus: MatchStatus,
+        counterVenue: String? = null,
+        counterOvers: Int? = null,
+        counterDateMillis: Long? = null,
+        note: String = ""
+    ) {
+        val state = uiState.value
+        val user = state.currentUser ?: return
+        val teamName = state.myTeam?.name ?: user.name
+        viewModelScope.launch {
+            repository.respondToInvitation(matchId, user, teamName, newStatus, counterVenue, counterOvers, counterDateMillis, note)
+                .onSuccess { _toastEvents.tryEmit("Match status updated to ${newStatus.label}.") }
+                .onFailure { _toastEvents.tryEmit(it.message ?: "Could not update invitation.") }
+        }
+    }
+
+    fun rescheduleOrCancelMatch(matchId: String, cancel: Boolean, venue: String, timeMillis: Long, reason: String) {
+        val user = uiState.value.currentUser ?: return
+        viewModelScope.launch {
+            repository.rescheduleOrCancelMatch(matchId, user, cancel, venue, timeMillis, reason)
+                .onSuccess { _toastEvents.tryEmit(if (cancel) "Match cancelled." else "Match rescheduled.") }
+                .onFailure { _toastEvents.tryEmit(it.message ?: "Update failed.") }
+        }
+    }
+
+    fun recordTossAndStart(matchId: String, winnerTeamId: String, decision: TossDecision, onStarted: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.recordTossAndStartMatch(matchId, winnerTeamId, decision)
+                .onSuccess {
+                    _toastEvents.tryEmit("Toss saved! Match is now LIVE.")
+                    onStarted()
+                }
+                .onFailure { _toastEvents.tryEmit(it.message ?: "Failed to start match.") }
+        }
+    }
+
+    fun updateActivePlayers(matchId: String, strikerId: String?, nonStrikerId: String?, bowlerId: String?) {
+        viewModelScope.launch {
+            repository.updateActivePlayers(matchId, strikerId, nonStrikerId, bowlerId)
+        }
+    }
+
+    fun recordBall(matchId: String, runsScored: Int, extraType: ExtraType, wicketType: WicketType, dismissedStriker: Boolean = true) {
+        viewModelScope.launch {
+            repository.recordBall(matchId, runsScored, extraType, wicketType, dismissedStriker)
+                .onFailure { _toastEvents.tryEmit(it.message ?: "Scoring failed.") }
+        }
+    }
+
+    fun undoLastBall(matchId: String) {
+        viewModelScope.launch {
+            repository.undoLastBall(matchId)
+                .onSuccess { _toastEvents.tryEmit("Last delivery undone.") }
+                .onFailure { _toastEvents.tryEmit(it.message ?: "Nothing to undo.") }
+        }
+    }
+
+    fun switchInnings(matchId: String) {
+        viewModelScope.launch {
+            repository.switchInningsManually(matchId)
+                .onSuccess { _toastEvents.tryEmit("Switched to 2nd Innings.") }
+                .onFailure { _toastEvents.tryEmit(it.message ?: "Cannot switch innings.") }
+        }
+    }
+
+    fun finishMatch(matchId: String) {
+        viewModelScope.launch {
+            repository.finishMatchManually(matchId)
+                .onSuccess { _toastEvents.tryEmit("Match completed: ${it.resultSummary}") }
+                .onFailure { _toastEvents.tryEmit(it.message ?: "Could not finish match.") }
+        }
+    }
+
+    fun sendChatMessage(channelId: String, chatType: ChatType, text: String, imageUri: String? = null, isAnnouncement: Boolean = false) {
+        val state = uiState.value
+        val user = state.currentUser ?: return
+        val teamTag = state.myTeam?.name ?: user.role
+        viewModelScope.launch {
+            repository.sendMessage(channelId, chatType, user, teamTag, text, imageUri, isAnnouncement)
+                .onFailure { _toastEvents.tryEmit(it.message ?: "Failed to send message.") }
+        }
+    }
+
+    fun deleteMessage(messageId: String) {
+        viewModelScope.launch {
+            repository.deleteMessage(messageId)
+            _toastEvents.tryEmit("Message removed.")
+        }
+    }
+
+    fun reportMessage(message: ChatMessageEntity, reason: String) {
+        val user = uiState.value.currentUser ?: return
+        viewModelScope.launch {
+            repository.reportMessage(user, message, reason)
+                .onSuccess { _toastEvents.tryEmit("Report submitted to Admins.") }
+        }
+    }
+
+    fun markNotificationRead(id: String) {
+        viewModelScope.launch { repository.markNotificationRead(id) }
+    }
+
+    fun markAllNotificationsRead() {
+        val uid = uiState.value.currentUser?.id ?: return
+        viewModelScope.launch { repository.markAllNotificationsRead(uid) }
+    }
+
+    // --- Admin Actions ---
+
+    fun updateUserRole(userId: String, role: UserRole) {
+        viewModelScope.launch {
+            repository.updateUserRole(userId, role)
+            _toastEvents.tryEmit("Role updated to ${role.label}.")
+        }
+    }
+
+    fun toggleUserSuspension(userId: String) {
+        viewModelScope.launch {
+            repository.toggleUserSuspension(userId)
+            _toastEvents.tryEmit("Updated user account status.")
+        }
+    }
+
+    fun toggleTeamVerification(teamId: String) {
+        viewModelScope.launch {
+            repository.toggleTeamVerification(teamId)
+            _toastEvents.tryEmit("Updated team verification.")
+        }
+    }
+
+    fun toggleTeamSuspension(teamId: String) {
+        viewModelScope.launch {
+            repository.toggleTeamSuspension(teamId)
+            _toastEvents.tryEmit("Updated team suspension status.")
+        }
+    }
+
+    fun deleteTeam(teamId: String) {
+        viewModelScope.launch {
+            repository.deleteTeam(teamId)
+            _toastEvents.tryEmit("Team deleted.")
+        }
+    }
+
+    fun resolveReport(report: ContentReportEntity, deleteMessage: Boolean, suspendUser: Boolean, dismissOnly: Boolean) {
+        viewModelScope.launch {
+            repository.resolveReport(report, deleteMessage, suspendUser, dismissOnly)
+            _toastEvents.tryEmit(if (dismissOnly) "Report dismissed." else "Report resolved.")
+        }
+    }
+
+    private data class CoreSlice(
+        val seeded: Boolean,
+        val user: UserEntity?,
+        val users: List<UserEntity>,
+        val teams: List<TeamEntity>,
+        val players: List<PlayerEntity>
+    )
+
+    private data class ActivitySlice(
+        val matches: List<MatchEntity>,
+        val stats: List<PlayerMatchStatEntity>,
+        val messages: List<ChatMessageEntity>,
+        val notifications: List<NotificationEntity>,
+        val reports: List<ContentReportEntity>
+    )
+}

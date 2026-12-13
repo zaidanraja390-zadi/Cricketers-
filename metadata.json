@@ -1,0 +1,6 @@
+{
+  "name": "Cricketers",
+  "description": "Cricket team management, matchmaking, team & match chats, digital toss, live scoring, and player stats platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
