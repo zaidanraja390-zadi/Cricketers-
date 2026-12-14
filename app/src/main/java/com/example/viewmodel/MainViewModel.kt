@@ -2,6 +2,7 @@ package com.example.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.model.BallEventEntity
 import com.example.data.model.ChatMessageEntity
 import com.example.data.model.ChatType
 import com.example.data.model.ContentReportEntity
@@ -22,12 +23,17 @@ import com.example.data.model.UserEntity
 import com.example.data.model.UserRole
 import com.example.data.model.WicketType
 import com.example.data.repository.CricketRepository
+import com.example.data.repository.CurrentUserProfileSnapshot
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -43,7 +49,8 @@ data class AppUiState(
     val messages: List<ChatMessageEntity> = emptyList(),
     val notifications: List<NotificationEntity> = emptyList(),
     val reports: List<ContentReportEntity> = emptyList(),
-    val teamJoinRequests: List<TeamJoinRequestEntity> = emptyList()
+    val teamJoinRequests: List<TeamJoinRequestEntity> = emptyList(),
+    val errorMessage: String? = null
 ) {
     val myTeam: TeamEntity?
         get() = currentUser?.teamId?.let { tid -> teams.firstOrNull { it.id == tid } }
@@ -94,29 +101,43 @@ data class AppUiState(
 
 class MainViewModel(private val repository: CricketRepository) : ViewModel() {
 
-    private val _seeded = MutableStateFlow(false)
     private val _authError = MutableStateFlow<String?>(null)
     val authError: StateFlow<String?> = _authError.asStateFlow()
+
+    private val _isSavingProfile = MutableStateFlow(false)
+    val isSavingProfile: StateFlow<Boolean> = _isSavingProfile.asStateFlow()
+
+    private val _streamError = MutableStateFlow<String?>(null)
 
     private val _toastEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toastEvents = _toastEvents.asSharedFlow()
 
+    private fun <T> Flow<T>.safeStream(fallback: T, label: String): Flow<T> =
+        catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val rootError = firestoreError ?: error
+            _streamError.value = rootError.localizedMessage ?: "Failed to sync $label."
+            emit(fallback)
+        }
+
     private val coreDataFlow = combine(
-        _seeded,
-        repository.currentUser,
-        repository.allUsers,
-        repository.allTeams,
-        repository.allPlayers
-    ) { seeded, user, users, teams, players ->
-        CoreSlice(seeded, user, users, teams, players)
+        repository.currentUserProfile.safeStream(CurrentUserProfileSnapshot(isLoaded = true, user = null), "profile"),
+        repository.allUsers.safeStream(emptyList(), "players"),
+        repository.allTeams.safeStream(emptyList(), "teams"),
+        repository.allPlayers.safeStream(emptyList(), "squads")
+    ) { profile, users, teams, players ->
+        CoreSlice(profile, users, teams, players)
     }
 
     private val activityDataFlow = combine(
-        repository.allMatches,
-        repository.allMatchStats,
-        repository.allMessages,
-        repository.currentNotifications,
-        repository.allReports
+        repository.allMatches.safeStream(emptyList(), "matches"),
+        repository.allMatchStats.safeStream(emptyList(), "stats"),
+        repository.allMessages.safeStream(emptyList(), "messages"),
+        repository.currentNotifications.safeStream(emptyList(), "notifications"),
+        repository.allReports.safeStream(emptyList(), "reports")
     ) { matches, stats, messages, notifications, reports ->
         ActivitySlice(matches, stats, messages, notifications, reports)
     }
@@ -124,11 +145,12 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
     val uiState: StateFlow<AppUiState> = combine(
         coreDataFlow,
         activityDataFlow,
-        repository.allTeamJoinRequests
-    ) { core, act, joinRequests ->
+        repository.allTeamJoinRequests.safeStream(emptyList(), "join requests"),
+        _streamError
+    ) { core, act, joinRequests, streamErr ->
         AppUiState(
-            isReady = core.seeded,
-            currentUser = core.user,
+            isReady = core.profile.isLoaded,
+            currentUser = core.profile.user,
             users = core.users,
             teams = core.teams,
             players = core.players,
@@ -137,7 +159,8 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
             messages = act.messages,
             notifications = act.notifications,
             reports = act.reports,
-            teamJoinRequests = joinRequests
+            teamJoinRequests = joinRequests,
+            errorMessage = streamErr
         )
     }.stateIn(
         scope = viewModelScope,
@@ -145,42 +168,39 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         initialValue = AppUiState()
     )
 
-    init {
-        viewModelScope.launch {
-            repository.ensureSeeded()
-            _seeded.value = true
-        }
-    }
+    fun observeMatch(matchId: String): Flow<MatchEntity?> =
+        repository.observeMatch(matchId).safeStream(null, "match")
 
-    fun observeMatch(matchId: String) = repository.observeMatch(matchId)
-    fun observeBallEvents(matchId: String) = repository.observeBallEvents(matchId)
-    fun observeMatchStats(matchId: String) = repository.observeMatchStats(matchId)
-    fun observeMessages(channelId: String) = repository.observeMessages(channelId)
+    fun observeBallEvents(matchId: String): Flow<List<BallEventEntity>> =
+        repository.observeBallEvents(matchId).safeStream(emptyList(), "ball commentary")
+
+    fun observeMatchStats(matchId: String): Flow<List<PlayerMatchStatEntity>> =
+        repository.observeMatchStats(matchId).safeStream(emptyList(), "match stats")
+
+    fun observeMessages(channelId: String): Flow<List<ChatMessageEntity>> =
+        repository.observeMessages(channelId).safeStream(emptyList(), "chat messages")
 
     fun clearAuthError() {
         _authError.value = null
     }
 
-    fun login(username: String, password: String) {
-        viewModelScope.launch {
-            _authError.value = null
-            repository.login(username, password).onFailure {
-                _authError.value = it.message ?: "Login failed."
-            }
-        }
+    fun clearStreamError() {
+        _streamError.value = null
     }
 
-    fun register(name: String, email: String, username: String, password: String, role: UserRole, joinTeamId: String?) {
+    fun completeProfile(name: String, email: String, username: String, role: UserRole) {
         viewModelScope.launch {
             _authError.value = null
-            repository.register(name, email, username, password, role, joinTeamId).onFailure {
-                _authError.value = it.message ?: "Registration failed."
-            }
+            _isSavingProfile.value = true
+            repository.completeProfile(name, email, username, role)
+                .onSuccess {
+                    _toastEvents.tryEmit("Welcome @${it.username}!")
+                }
+                .onFailure {
+                    _authError.value = it.localizedMessage ?: "Failed to save profile."
+                }
+            _isSavingProfile.value = false
         }
-    }
-
-    fun logout() {
-        repository.logout()
     }
 
     fun saveTeam(
@@ -202,7 +222,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
                 _toastEvents.tryEmit(if (existingTeamId == null) "Team '${it.name}' created!" else "Team profile updated.")
                 onSuccess()
             }.onFailure {
-                _toastEvents.tryEmit(it.message ?: "Could not save team.")
+                _toastEvents.tryEmit(it.localizedMessage ?: "Could not save team.")
             }
         }
     }
@@ -226,7 +246,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
                 _toastEvents.tryEmit(if (existingPlayerId == null) "Added ${it.name} to squad." else "Updated ${it.name}.")
                 onSuccess()
             }.onFailure {
-                _toastEvents.tryEmit(it.message ?: "Could not save player.")
+                _toastEvents.tryEmit(it.localizedMessage ?: "Could not save player.")
             }
         }
     }
@@ -234,7 +254,8 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
     fun removePlayer(playerId: String, playerName: String) {
         viewModelScope.launch {
             repository.removePlayer(playerId)
-            _toastEvents.tryEmit("Removed $playerName from squad.")
+                .onSuccess { _toastEvents.tryEmit("Removed $playerName from squad.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to remove player.") }
         }
     }
 
@@ -242,6 +263,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         viewModelScope.launch {
             repository.togglePlayerScorerPermission(playerId)
                 .onSuccess { _toastEvents.tryEmit("Updated scorer permission.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to update scorer.") }
         }
     }
 
@@ -259,7 +281,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
                     _toastEvents.tryEmit("Team request sent to ${req.playerUsername}.")
                     onSuccess()
                 }
-                .onFailure { _toastEvents.tryEmit(it.message ?: "Failed to send join request.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to send join request.") }
         }
     }
 
@@ -272,7 +294,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
                         if (accept) "Welcome to ${req.teamName}!" else "Declined invitation from ${req.teamName}."
                     )
                 }
-                .onFailure { _toastEvents.tryEmit(it.message ?: "Could not respond to request.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Could not respond to request.") }
         }
     }
 
@@ -281,7 +303,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         viewModelScope.launch {
             repository.cancelTeamJoinRequest(requestId, user)
                 .onSuccess { _toastEvents.tryEmit("Join request cancelled.") }
-                .onFailure { _toastEvents.tryEmit(it.message ?: "Failed to cancel request.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to cancel request.") }
         }
     }
 
@@ -307,7 +329,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
                     _toastEvents.tryEmit("Match challenge sent to ${opponentTeam.name}!")
                     onSuccess()
                 }
-                .onFailure { _toastEvents.tryEmit(it.message ?: "Failed to send invite.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to send invite.") }
         }
     }
 
@@ -325,7 +347,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         viewModelScope.launch {
             repository.respondToInvitation(matchId, user, teamName, newStatus, counterVenue, counterOvers, counterDateMillis, note)
                 .onSuccess { _toastEvents.tryEmit("Match status updated to ${newStatus.label}.") }
-                .onFailure { _toastEvents.tryEmit(it.message ?: "Could not update invitation.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Could not update invitation.") }
         }
     }
 
@@ -334,7 +356,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         viewModelScope.launch {
             repository.rescheduleOrCancelMatch(matchId, user, cancel, venue, timeMillis, reason)
                 .onSuccess { _toastEvents.tryEmit(if (cancel) "Match cancelled." else "Match rescheduled.") }
-                .onFailure { _toastEvents.tryEmit(it.message ?: "Update failed.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Update failed.") }
         }
     }
 
@@ -345,20 +367,21 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
                     _toastEvents.tryEmit("Toss saved! Match is now LIVE.")
                     onStarted()
                 }
-                .onFailure { _toastEvents.tryEmit(it.message ?: "Failed to start match.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to start match.") }
         }
     }
 
     fun updateActivePlayers(matchId: String, strikerId: String?, nonStrikerId: String?, bowlerId: String?) {
         viewModelScope.launch {
             repository.updateActivePlayers(matchId, strikerId, nonStrikerId, bowlerId)
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to update active players.") }
         }
     }
 
     fun recordBall(matchId: String, runsScored: Int, extraType: ExtraType, wicketType: WicketType, dismissedStriker: Boolean = true) {
         viewModelScope.launch {
             repository.recordBall(matchId, runsScored, extraType, wicketType, dismissedStriker)
-                .onFailure { _toastEvents.tryEmit(it.message ?: "Scoring failed.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Scoring failed.") }
         }
     }
 
@@ -366,7 +389,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         viewModelScope.launch {
             repository.undoLastBall(matchId)
                 .onSuccess { _toastEvents.tryEmit("Last delivery undone.") }
-                .onFailure { _toastEvents.tryEmit(it.message ?: "Nothing to undo.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Nothing to undo.") }
         }
     }
 
@@ -374,7 +397,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         viewModelScope.launch {
             repository.switchInningsManually(matchId)
                 .onSuccess { _toastEvents.tryEmit("Switched to 2nd Innings.") }
-                .onFailure { _toastEvents.tryEmit(it.message ?: "Cannot switch innings.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Cannot switch innings.") }
         }
     }
 
@@ -382,7 +405,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         viewModelScope.launch {
             repository.finishMatchManually(matchId)
                 .onSuccess { _toastEvents.tryEmit("Match completed: ${it.resultSummary}") }
-                .onFailure { _toastEvents.tryEmit(it.message ?: "Could not finish match.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Could not finish match.") }
         }
     }
 
@@ -392,14 +415,15 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         val teamTag = state.myTeam?.name ?: user.role
         viewModelScope.launch {
             repository.sendMessage(channelId, chatType, user, teamTag, text, imageUri, isAnnouncement)
-                .onFailure { _toastEvents.tryEmit(it.message ?: "Failed to send message.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to send message.") }
         }
     }
 
     fun deleteMessage(messageId: String) {
         viewModelScope.launch {
             repository.deleteMessage(messageId)
-            _toastEvents.tryEmit("Message removed.")
+                .onSuccess { _toastEvents.tryEmit("Message removed.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to delete message.") }
         }
     }
 
@@ -408,6 +432,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         viewModelScope.launch {
             repository.reportMessage(user, message, reason)
                 .onSuccess { _toastEvents.tryEmit("Report submitted to Admins.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to submit report.") }
         }
     }
 
@@ -420,53 +445,58 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         viewModelScope.launch { repository.markAllNotificationsRead(uid) }
     }
 
-    // --- Admin Actions ---
+    // --- Admin & Team Deletion Actions ---
 
     fun updateUserRole(userId: String, role: UserRole) {
         viewModelScope.launch {
             repository.updateUserRole(userId, role)
-            _toastEvents.tryEmit("Role updated to ${role.label}.")
+                .onSuccess { _toastEvents.tryEmit("Role updated to ${role.label}.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to update role.") }
         }
     }
 
     fun toggleUserSuspension(userId: String) {
         viewModelScope.launch {
             repository.toggleUserSuspension(userId)
-            _toastEvents.tryEmit("Updated user account status.")
+                .onSuccess { _toastEvents.tryEmit("Updated user account status.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to update account status.") }
         }
     }
 
     fun toggleTeamVerification(teamId: String) {
         viewModelScope.launch {
             repository.toggleTeamVerification(teamId)
-            _toastEvents.tryEmit("Updated team verification.")
+                .onSuccess { _toastEvents.tryEmit("Updated team verification.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to update team verification.") }
         }
     }
 
     fun toggleTeamSuspension(teamId: String) {
         viewModelScope.launch {
             repository.toggleTeamSuspension(teamId)
-            _toastEvents.tryEmit("Updated team suspension status.")
+                .onSuccess { _toastEvents.tryEmit("Updated team suspension status.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to update suspension status.") }
         }
     }
 
     fun deleteTeam(teamId: String) {
         viewModelScope.launch {
             repository.deleteTeam(teamId)
-            _toastEvents.tryEmit("Team deleted.")
+                .onSuccess { _toastEvents.tryEmit("Team deleted.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to delete team.") }
         }
     }
 
     fun resolveReport(report: ContentReportEntity, deleteMessage: Boolean, suspendUser: Boolean, dismissOnly: Boolean) {
         viewModelScope.launch {
             repository.resolveReport(report, deleteMessage, suspendUser, dismissOnly)
-            _toastEvents.tryEmit(if (dismissOnly) "Report dismissed." else "Report resolved.")
+                .onSuccess { _toastEvents.tryEmit(if (dismissOnly) "Report dismissed." else "Report resolved.") }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Failed to resolve report.") }
         }
     }
 
     private data class CoreSlice(
-        val seeded: Boolean,
-        val user: UserEntity?,
+        val profile: CurrentUserProfileSnapshot,
         val users: List<UserEntity>,
         val teams: List<TeamEntity>,
         val players: List<PlayerEntity>

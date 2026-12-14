@@ -1,0 +1,342 @@
+{
+  "entities": {
+    "PrivateUser": {
+      "title": "PrivateUser",
+      "description": "Private user profile containing PII (full name and email), accessible only to the account owner and admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "name": { "type": "string", "description": "User full name (private)." },
+        "email": { "type": "string", "description": "User email address (private)." },
+        "username": { "type": "string", "description": "Unique public username handle." },
+        "role": { "type": "string", "enum": ["PLAYER", "CAPTAIN", "ADMIN"] },
+        "teamId": { "type": "string" },
+        "playerId": { "type": "string" },
+        "avatarUri": { "type": "string" },
+        "suspended": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "name", "email", "username", "role", "suspended", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public directory profile containing only username, role, and team membership (no PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "role": { "type": "string", "enum": ["PLAYER", "CAPTAIN", "ADMIN"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "suspended": { "type": "boolean" },
+        "teamId": { "type": "string" },
+        "teamName": { "type": "string" },
+        "playerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "role", "visibility", "suspended", "createdAt", "updatedAt"]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Global uniqueness reservation mapping lowercase username to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "createdAt"]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Cricket club registered by a captain.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "location": { "type": "string" },
+        "category": { "type": "string" },
+        "captainId": { "type": "string" },
+        "captainName": { "type": "string" },
+        "captainPhone": { "type": "string" },
+        "description": { "type": "string" },
+        "logoColorHex": { "type": "integer" },
+        "logoInitials": { "type": "string" },
+        "logoUri": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "suspended": { "type": "boolean" },
+        "wins": { "type": "integer" },
+        "losses": { "type": "integer" },
+        "draws": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "location", "category", "captainId", "captainName", "logoColorHex", "logoInitials", "verified", "suspended", "wins", "losses", "draws", "visibility", "createdAt", "updatedAt"]
+    },
+    "SquadPlayer": {
+      "title": "SquadPlayer",
+      "description": "Player roster profile linked to a team and optional user account.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string" },
+        "captainId": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "jerseyNumber": { "type": "integer" },
+        "role": { "type": "string" },
+        "battingStyle": { "type": "string" },
+        "bowlingStyle": { "type": "string" },
+        "photoUri": { "type": "string" },
+        "authorizedScorer": { "type": "boolean" },
+        "matchesPlayed": { "type": "integer" },
+        "totalRuns": { "type": "integer" },
+        "ballsFaced": { "type": "integer" },
+        "fours": { "type": "integer" },
+        "sixes": { "type": "integer" },
+        "inningsBatted": { "type": "integer" },
+        "notOuts": { "type": "integer" },
+        "highScore": { "type": "integer" },
+        "wickets": { "type": "integer" },
+        "oversBowledBalls": { "type": "integer" },
+        "runsConceded": { "type": "integer" },
+        "bestBowlingWickets": { "type": "integer" },
+        "bestBowlingRuns": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teamId", "captainId", "name", "jerseyNumber", "role", "authorizedScorer", "visibility", "createdAt", "updatedAt"]
+    },
+    "TeamJoinRequest": {
+      "title": "TeamJoinRequest",
+      "description": "Captain-to-player invitation to join a team; player joins only upon acceptance.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string" },
+        "teamName": { "type": "string" },
+        "teamLocation": { "type": "string" },
+        "teamCategory": { "type": "string" },
+        "captainId": { "type": "string" },
+        "captainUsername": { "type": "string" },
+        "playerUserId": { "type": "string" },
+        "playerUsername": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "DECLINED", "CANCELLED"] },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teamId", "teamName", "teamLocation", "teamCategory", "captainId", "captainUsername", "playerUserId", "playerUsername", "participantUids", "status", "message", "createdAt", "updatedAt"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Cricket match fixture, live score state, and final result.",
+      "type": "object",
+      "properties": {
+        "homeTeamId": { "type": "string" },
+        "awayTeamId": { "type": "string" },
+        "homeTeamName": { "type": "string" },
+        "awayTeamName": { "type": "string" },
+        "proposerCaptainId": { "type": "string" },
+        "captainUids": { "type": "array" },
+        "scorerUids": { "type": "array" },
+        "status": { "type": "string" },
+        "format": { "type": "string" },
+        "oversPerSide": { "type": "integer" },
+        "scheduledAtMillis": { "type": "integer" },
+        "venue": { "type": "string" },
+        "proposalNote": { "type": "string" },
+        "lastCounterByTeamName": { "type": "string" },
+        "tossWinnerTeamId": { "type": "string" },
+        "tossWinnerName": { "type": "string" },
+        "tossDecision": { "type": "string" },
+        "currentInnings": { "type": "integer" },
+        "battingTeamId": { "type": "string" },
+        "bowlingTeamId": { "type": "string" },
+        "homeRuns": { "type": "integer" },
+        "homeWickets": { "type": "integer" },
+        "homeLegalBalls": { "type": "integer" },
+        "awayRuns": { "type": "integer" },
+        "awayWickets": { "type": "integer" },
+        "awayLegalBalls": { "type": "integer" },
+        "strikerPlayerId": { "type": "string" },
+        "nonStrikerPlayerId": { "type": "string" },
+        "currentBowlerPlayerId": { "type": "string" },
+        "authorizedScorerIdsCsv": { "type": "string" },
+        "winnerTeamId": { "type": "string" },
+        "resultSummary": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["homeTeamId", "awayTeamId", "homeTeamName", "awayTeamName", "proposerCaptainId", "captainUids", "scorerUids", "status", "format", "oversPerSide", "scheduledAtMillis", "venue", "visibility", "createdAt", "updatedAt"]
+    },
+    "BallEvent": {
+      "title": "BallEvent",
+      "description": "Ball-by-ball commentary and scoring event for a match.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string" },
+        "scorerUid": { "type": "string" },
+        "inningsNumber": { "type": "integer" },
+        "overNumber": { "type": "integer" },
+        "ballInOver": { "type": "integer" },
+        "battingTeamId": { "type": "string" },
+        "bowlingTeamId": { "type": "string" },
+        "strikerId": { "type": "string" },
+        "strikerName": { "type": "string" },
+        "nonStrikerId": { "type": "string" },
+        "bowlerId": { "type": "string" },
+        "bowlerName": { "type": "string" },
+        "runsScored": { "type": "integer" },
+        "extraRuns": { "type": "integer" },
+        "extraType": { "type": "string" },
+        "four": { "type": "boolean" },
+        "six": { "type": "boolean" },
+        "wicket": { "type": "boolean" },
+        "wicketType": { "type": "string" },
+        "dismissedPlayerId": { "type": "string" },
+        "dismissedPlayerName": { "type": "string" },
+        "commentary": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["matchId", "scorerUid", "inningsNumber", "battingTeamId", "bowlingTeamId", "strikerId", "bowlerId", "commentary", "visibility", "createdAt"]
+    },
+    "PlayerMatchStat": {
+      "title": "PlayerMatchStat",
+      "description": "Per-match batting and bowling scorecard row for a player.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string" },
+        "playerId": { "type": "string" },
+        "teamId": { "type": "string" },
+        "playerName": { "type": "string" },
+        "inningsNumber": { "type": "integer" },
+        "runs": { "type": "integer" },
+        "ballsFaced": { "type": "integer" },
+        "fours": { "type": "integer" },
+        "sixes": { "type": "integer" },
+        "out": { "type": "boolean" },
+        "dismissalText": { "type": "string" },
+        "oversBalls": { "type": "integer" },
+        "runsConceded": { "type": "integer" },
+        "wickets": { "type": "integer" },
+        "matchDateMillis": { "type": "integer" },
+        "opponentName": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["matchId", "playerId", "teamId", "playerName", "inningsNumber", "visibility", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Team or match chat message.",
+      "type": "object",
+      "properties": {
+        "channelId": { "type": "string" },
+        "chatType": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderRole": { "type": "string" },
+        "teamTag": { "type": "string" },
+        "text": { "type": "string" },
+        "imageUri": { "type": "string" },
+        "announcement": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["channelId", "chatType", "senderId", "senderName", "senderRole", "text", "announcement", "deleted", "visibility", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "User-targeted or broadcast notification.",
+      "type": "object",
+      "properties": {
+        "recipientUserId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "type": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "targetMatchId": { "type": "string" },
+        "targetChannelId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUserId", "senderId", "type", "title", "body", "read", "createdAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "Moderation report submitted by a user.",
+      "type": "object",
+      "properties": {
+        "reporterUserId": { "type": "string" },
+        "reporterName": { "type": "string" },
+        "targetMessageId": { "type": "string" },
+        "targetChannelId": { "type": "string" },
+        "targetText": { "type": "string" },
+        "reportedUserId": { "type": "string" },
+        "reportedUserName": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED", "DISMISSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUserId", "reporterName", "targetMessageId", "targetChannelId", "targetText", "reportedUserId", "reportedUserName", "reason", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PrivateUser" },
+      "description": "Owner-only private user profile storing full name and email."
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public player and captain directory storing username and team link."
+    },
+    "/usernames/{usernameKey}": {
+      "schema": { "$ref": "#/entities/UsernameReservation" },
+      "description": "Unique lowercase username reservation documents."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Registered cricket clubs."
+    },
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/SquadPlayer" },
+      "description": "Team squad players and career statistics."
+    },
+    "/team_join_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/TeamJoinRequest" },
+      "description": "Captain-sent invitations for players to join teams."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Match challenges, fixtures, and live scores."
+    },
+    "/ball_events/{eventId}": {
+      "schema": { "$ref": "#/entities/BallEvent" },
+      "description": "Ball-by-ball live match commentary."
+    },
+    "/player_match_stats/{statId}": {
+      "schema": { "$ref": "#/entities/PlayerMatchStat" },
+      "description": "Match-level player batting and bowling statistics."
+    },
+    "/chat_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Team and match chat messages."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User notifications and broadcast match/team alerts."
+    },
+    "/content_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "User-submitted chat moderation reports."
+    }
+  }
+}

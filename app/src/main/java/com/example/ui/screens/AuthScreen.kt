@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,30 +21,26 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,31 +48,36 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
 import com.example.R
-import com.example.data.model.TeamEntity
 import com.example.data.model.UserRole
+import com.example.data.remote.GoogleSignInButton
+import com.example.data.remote.attemptAutoSignIn
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuthScreen(
-    teams: List<TeamEntity>,
-    authError: String?,
-    onLogin: (String, String) -> Unit,
-    onRegister: (String, String, String, String, UserRole, String?) -> Unit,
-    onClearError: () -> Unit
+    onAuthSuccess: () -> Unit
 ) {
-    var modeIndex by remember { mutableIntStateOf(0) } // 0 = Sign In, 1 = Register
-    var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var selectedRole by remember { mutableStateOf(UserRole.CAPTAIN) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+    var authError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        attemptAutoSignIn(
+            context = context,
+            credentialManager = credentialManager,
+            onAuthSuccess = onAuthSuccess,
+            onUnauthenticated = {},
+            scope = scope
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -90,49 +92,112 @@ fun AuthScreen(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
+            HeroBannerHeader()
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Card(
                 modifier = Modifier
                     .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    .height(190.dp)
-                    .clip(MaterialTheme.shapes.extraLarge)
+                    .fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_hero_stadium),
-                    contentDescription = "Cricket stadium floodlights banner",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Black.copy(alpha = 0.25f), Color(0xFF062918).copy(alpha = 0.9f))
-                            )
-                        )
-                )
                 Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(20.dp)
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.SportsCricket, contentDescription = null, tint = Color(0xFFFFC107))
-                        Text(
-                            text = "CRICKETERS",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
                     Text(
-                        text = "Connect squads, schedule fixtures, toss & score live.",
+                        text = "Sign In to Play Online",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Join cricket clubs worldwide, discover free-agent players by @username, send team invitations, and score matches live in real time.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.86f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Public,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Your email and full name stay private on your Profile. Other players and captains only see your public @username.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+
+                    if (!authError.isNullOrBlank()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = authError!!,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+
+                    GoogleSignInButton(
+                        onAuthSuccess = {
+                            authError = null
+                            onAuthSuccess()
+                        },
+                        onAuthError = { msg -> authError = msg }
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun CompleteProfileScreen(
+    initialName: String,
+    initialEmail: String,
+    isSaving: Boolean,
+    authError: String?,
+    onSaveProfile: (String, String, String, UserRole) -> Unit,
+    onClearError: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    var email by remember(initialEmail) { mutableStateOf(initialEmail) }
+    var username by remember { mutableStateOf("") }
+    var selectedRole by remember { mutableStateOf(UserRole.PLAYER) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            HeroBannerHeader()
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -147,101 +212,80 @@ fun AuthScreen(
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        listOf("Sign In", "Register").forEachIndexed { idx, label ->
-                            SegmentedButton(
-                                selected = modeIndex == idx,
-                                onClick = {
-                                    modeIndex = idx
-                                    onClearError()
-                                },
-                                shape = SegmentedButtonDefaults.itemShape(index = idx, count = 2)
-                            ) {
-                                Text(label)
-                            }
-                        }
-                    }
+                    Text(
+                        text = "Complete Your Player Profile",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Choose a public @username so players and captains worldwide can find you.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
 
-                    if (modeIndex == 1) {
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { name = it; onClearError() },
-                            label = { Text("Full Name") },
-                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("register_name_input")
-                        )
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it; onClearError() },
+                        label = { Text("Full Name (Private)") },
+                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("register_name_input")
+                    )
 
-                        OutlinedTextField(
-                            value = email,
-                            onValueChange = { email = it; onClearError() },
-                            label = { Text("Email") },
-                            placeholder = { Text("e.g. player@example.com") },
-                            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("register_email_input")
-                        )
-                    }
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it; onClearError() },
+                        label = { Text("Email (Private)") },
+                        leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("register_email_input")
+                    )
 
                     OutlinedTextField(
                         value = username,
                         onValueChange = { username = it; onClearError() },
-                        label = { Text("Username") },
+                        label = { Text("Public Username") },
                         placeholder = { Text("e.g. virat_18") },
                         leadingIcon = { Icon(Icons.Default.AlternateEmail, contentDescription = null) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("auth_username_input")
                     )
 
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it; onClearError() },
-                        label = { Text("Password") },
-                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("auth_password_input")
+                    Text(
+                        text = "Select Role",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
                     )
-
-                    if (modeIndex == 1) {
-                        Text(
-                            text = "Select Role",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(UserRole.CAPTAIN, UserRole.PLAYER).forEach { role ->
-                                FilterChip(
-                                    selected = selectedRole == role,
-                                    onClick = { selectedRole = role },
-                                    label = { Text(role.label) }
-                                )
-                            }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(UserRole.PLAYER, UserRole.CAPTAIN).forEach { role ->
+                            FilterChip(
+                                selected = selectedRole == role,
+                                onClick = { selectedRole = role },
+                                label = { Text(role.label) },
+                                modifier = Modifier.testTag("role_chip_${role.name.lowercase()}")
+                            )
                         }
+                    }
 
-                        if (selectedRole == UserRole.PLAYER) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = "You will appear in the Players directory so team captains can send you a join request.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(10.dp)
-                                )
-                            }
+                    if (selectedRole == UserRole.PLAYER) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "You will appear in the global Players directory so any captain can search your @username and send a join request.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(10.dp)
+                            )
                         }
                     }
 
@@ -261,30 +305,82 @@ fun AuthScreen(
                     }
 
                     Button(
-                        onClick = {
-                            if (modeIndex == 0) {
-                                onLogin(username, password)
-                            } else {
-                                onRegister(
-                                    name,
-                                    email,
-                                    username,
-                                    password,
-                                    selectedRole,
-                                    null
-                                )
-                            }
-                        },
+                        onClick = { onSaveProfile(name, email, username, selectedRole) },
+                        enabled = !isSaving,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
                             .testTag("auth_submit_button")
                     ) {
-                        Text(if (modeIndex == 0) "Sign In" else "Create Account")
+                        if (isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Create Public Profile")
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onSignOut,
+                        enabled = !isSaving,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("switch_google_account_button")
+                    ) {
+                        Text("Use Another Google Account")
                     }
                 }
             }
+        }
+    }
+}
 
+@Composable
+private fun HeroBannerHeader() {
+    Box(
+        modifier = Modifier
+            .widthIn(max = 560.dp)
+            .fillMaxWidth()
+            .height(190.dp)
+            .clip(MaterialTheme.shapes.extraLarge)
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.img_hero_stadium),
+            contentDescription = "Cricket stadium floodlights banner",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.25f), Color(0xFF062918).copy(alpha = 0.9f))
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(20.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.SportsCricket, contentDescription = null, tint = Color(0xFFFFC107))
+                Text(
+                    text = "CRICKETERS",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(
+                text = "Connect squads worldwide, challenge rivals, toss & score live.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.86f)
+            )
         }
     }
 }
