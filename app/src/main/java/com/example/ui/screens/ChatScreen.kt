@@ -177,8 +177,13 @@ fun ChatScreen(
                                 }
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(room.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    val lastSenderHandle = lastMsg?.let { msg ->
+                                        uiState.users.firstOrNull { it.id == msg.senderId }
+                                            ?.username?.removePrefix("@")?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                                            ?: msg.senderName
+                                    }
                                     Text(
-                                        text = lastMsg?.let { "${it.senderName}: ${it.text}" } ?: room.subtitle,
+                                        text = lastMsg?.let { "$lastSenderHandle: ${it.text}" } ?: room.subtitle,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1
@@ -271,8 +276,12 @@ private fun ChatThreadView(
         ) {
             items(messages, key = { it.id }) { msg ->
                 val isMine = msg.senderId == uiState.currentUser?.id
+                val senderHandle = uiState.users.firstOrNull { it.id == msg.senderId }
+                    ?.username?.removePrefix("@")?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                    ?: msg.senderName
                 MessageBubble(
                     message = msg,
+                    senderDisplayName = senderHandle,
                     isMine = isMine,
                     canDelete = isMine || isCaptainOrAdmin,
                     onDelete = { viewModel.deleteMessage(msg.id) },
@@ -342,7 +351,10 @@ private fun ChatThreadView(
             title = { Text("Report Message") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Reporting message from ${target.senderName}:", style = MaterialTheme.typography.bodySmall)
+                    val targetHandle = uiState.users.firstOrNull { it.id == target.senderId }
+                        ?.username?.removePrefix("@")?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                        ?: target.senderName
+                    Text("Reporting message from $targetHandle:", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = reason,
                         onValueChange = { reason = it },
@@ -367,6 +379,7 @@ private fun ChatThreadView(
 @Composable
 private fun MessageBubble(
     message: ChatMessageEntity,
+    senderDisplayName: String,
     isMine: Boolean,
     canDelete: Boolean,
     onDelete: () -> Unit,
@@ -394,7 +407,7 @@ private fun MessageBubble(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = message.senderName,
+                        text = senderDisplayName,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary

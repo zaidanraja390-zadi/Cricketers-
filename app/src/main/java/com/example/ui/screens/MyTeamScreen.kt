@@ -190,8 +190,11 @@ fun MyTeamScreen(
                                 style = MaterialTheme.typography.bodyMedium
                             )
 
+                            val captainHandle = uiState.users.firstOrNull { it.id == myTeam.captainId }
+                                ?.username?.removePrefix("@")?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                                ?: myTeam.captainName
                             Text(
-                                text = "Captain: ${myTeam.captainName}${if (myTeam.captainPhone.isNotBlank()) " • ${myTeam.captainPhone}" else ""}",
+                                text = "Captain: $captainHandle${if (myTeam.captainPhone.isNotBlank()) " • ${myTeam.captainPhone}" else ""}",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary
                             )

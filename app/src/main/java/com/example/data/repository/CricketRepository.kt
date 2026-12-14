@@ -69,13 +69,13 @@ class CricketRepository(
 
     // --- Authentication & Registration ---
 
-    suspend fun login(email: String, password: String): Result<UserEntity> {
-        val cleanEmail = email.trim()
-        if (cleanEmail.isBlank() || password.isBlank()) {
-            return Result.failure(IllegalArgumentException("Email and password are required."))
+    suspend fun login(username: String, password: String): Result<UserEntity> {
+        val cleanUsername = username.trim().removePrefix("@")
+        if (cleanUsername.isBlank() || password.isBlank()) {
+            return Result.failure(IllegalArgumentException("Username and password are required."))
         }
-        val user = dao.getUserByEmail(cleanEmail)
-            ?: return Result.failure(IllegalArgumentException("No account found for $cleanEmail."))
+        val user = dao.getUserByUsername(cleanUsername)
+            ?: return Result.failure(IllegalArgumentException("No account found for $cleanUsername."))
         if (user.isSuspended) {
             return Result.failure(IllegalStateException("This account is suspended by an administrator."))
         }
@@ -89,17 +89,26 @@ class CricketRepository(
     suspend fun register(
         name: String,
         email: String,
+        username: String,
         password: String,
         role: UserRole,
         joinTeamId: String? = null
     ): Result<UserEntity> {
         val cleanName = name.trim()
         val cleanEmail = email.trim()
+        val cleanUsername = username.trim().removePrefix("@")
         if (cleanName.length < 2) return Result.failure(IllegalArgumentException("Enter your full name."))
-        if (!cleanEmail.contains("@")) return Result.failure(IllegalArgumentException("Enter a valid email address."))
+        if (!cleanEmail.contains("@") || !cleanEmail.substringAfter("@").contains(".")) {
+            return Result.failure(IllegalArgumentException("Enter a valid email address."))
+        }
+        if (cleanUsername.length < 3) return Result.failure(IllegalArgumentException("Enter a username (at least 3 characters)."))
+        if (cleanUsername.any { it.isWhitespace() }) return Result.failure(IllegalArgumentException("Username cannot contain spaces."))
         if (password.length < 6) return Result.failure(IllegalArgumentException("Password must be at least 6 characters."))
         if (dao.getUserByEmail(cleanEmail) != null) {
             return Result.failure(IllegalArgumentException("An account with this email already exists."))
+        }
+        if (dao.getUserByUsername(cleanUsername) != null) {
+            return Result.failure(IllegalArgumentException("An account with this username already exists."))
         }
 
         val uid = "usr_${UUID.randomUUID().toString().take(8)}"
@@ -110,12 +119,13 @@ class CricketRepository(
             val pid = "p_${UUID.randomUUID().toString().take(8)}"
             val existingPlayers = dao.getPlayersByTeamOnce(assignedTeamId)
             val nextJersey = ((existingPlayers.maxOfOrNull { it.jerseyNumber } ?: 10) + 1).coerceAtMost(99)
+            val handle = "@$cleanUsername"
             dao.insertPlayer(
                 PlayerEntity(
                     id = pid,
                     teamId = assignedTeamId,
                     userId = uid,
-                    name = cleanName,
+                    name = handle,
                     jerseyNumber = nextJersey,
                     role = PlayerRole.ALL_ROUNDER.name
                 )
@@ -127,6 +137,7 @@ class CricketRepository(
             id = uid,
             name = cleanName,
             email = cleanEmail,
+            username = cleanUsername,
             passwordHash = PasswordHasher.hash(password),
             role = role.name,
             teamId = assignedTeamId,
@@ -182,13 +193,14 @@ class CricketRepository(
             )
         } else {
             val tid = "team_${UUID.randomUUID().toString().take(8)}"
+            val captainHandle = "@${captain.username.removePrefix("@")}"
             TeamEntity(
                 id = tid,
                 name = cleanName,
                 location = cleanLocation,
                 category = category.name,
                 captainId = captain.id,
-                captainName = captain.name,
+                captainName = captainHandle,
                 captainPhone = captainPhone.trim(),
                 description = description.trim(),
                 logoColorHex = logoColorHex,
@@ -201,6 +213,7 @@ class CricketRepository(
         dao.insertTeam(team)
         if (existingTeamId == null) {
             // Link captain to the new team and auto-register captain on squad
+            val captainHandle = "@${captain.username.removePrefix("@")}"
             val captainPlayerId = captain.playerId ?: "p_${UUID.randomUUID().toString().take(8)}"
             dao.updateUser(captain.copy(teamId = team.id, playerId = captainPlayerId, role = UserRole.CAPTAIN.name))
             dao.insertPlayer(
@@ -208,7 +221,7 @@ class CricketRepository(
                     id = captainPlayerId,
                     teamId = team.id,
                     userId = captain.id,
-                    name = captain.name,
+                    name = captainHandle,
                     jerseyNumber = 1,
                     role = PlayerRole.ALL_ROUNDER.name,
                     isAuthorizedScorer = true
@@ -220,7 +233,7 @@ class CricketRepository(
                     channelId = team.id,
                     chatType = ChatType.TEAM.name,
                     senderId = captain.id,
-                    senderName = captain.name,
+                    senderName = captainHandle,
                     senderRole = UserRole.CAPTAIN.name,
                     teamTag = team.name,
                     text = "Welcome to ${team.name}! Team squad channel created.",
@@ -326,7 +339,7 @@ class CricketRepository(
                 channelId = matchId,
                 chatType = ChatType.MATCH.name,
                 senderId = proposerUser.id,
-                senderName = proposerUser.name,
+                senderName = "@${proposerUser.username.removePrefix("@")}",
                 senderRole = proposerUser.role,
                 teamTag = challengerTeam.name,
                 text = "Match Challenge Sent (${format.label} at $cleanVenue): ${note.trim().ifBlank { "Let's play!" }}"
@@ -384,7 +397,7 @@ class CricketRepository(
                     channelId = matchId,
                     chatType = ChatType.MATCH.name,
                     senderId = actor.id,
-                    senderName = actor.name,
+                    senderName = "@${actor.username.removePrefix("@")}",
                     senderRole = actor.role,
                     teamTag = actorTeamName,
                     text = chatNote
@@ -436,10 +449,11 @@ class CricketRepository(
         )
         dao.updateMatch(updated)
 
+        val actorHandle = "@${actor.username.removePrefix("@")}"
         val msgText = if (cancel) {
-            "Match cancelled by ${actor.name}. ${reason.trim()}"
+            "Match cancelled by $actorHandle. ${reason.trim()}"
         } else {
-            "Schedule updated by ${actor.name}: Venue ${updated.venue}. ${reason.trim()}"
+            "Schedule updated by $actorHandle: Venue ${updated.venue}. ${reason.trim()}"
         }
         dao.insertMessage(
             ChatMessageEntity(
@@ -447,7 +461,7 @@ class CricketRepository(
                 channelId = matchId,
                 chatType = ChatType.MATCH.name,
                 senderId = actor.id,
-                senderName = actor.name,
+                senderName = actorHandle,
                 senderRole = actor.role,
                 teamTag = "Match Official",
                 text = msgText
@@ -985,7 +999,7 @@ class CricketRepository(
             channelId = channelId,
             chatType = chatType.name,
             senderId = sender.id,
-            senderName = sender.name,
+            senderName = "@${sender.username.removePrefix("@")}",
             senderRole = sender.role,
             teamTag = teamTag,
             text = cleanText.ifBlank { "Shared a photo" },
@@ -1022,7 +1036,7 @@ class CricketRepository(
             ContentReportEntity(
                 id = "rep_${UUID.randomUUID().toString().take(8)}",
                 reporterUserId = reporter.id,
-                reporterName = reporter.name,
+                reporterName = "@${reporter.username.removePrefix("@")}",
                 targetMessageId = message.id,
                 targetChannelId = message.channelId,
                 targetText = message.text,

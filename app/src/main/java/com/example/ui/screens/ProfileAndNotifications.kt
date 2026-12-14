@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -31,6 +32,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -54,6 +59,7 @@ fun ProfileScreen(
 ) {
     val user = uiState.currentUser
     val myTeam = uiState.myTeam
+    var showSignOutDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -66,8 +72,26 @@ fun ProfileScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         TeamCrestAvatar(team = myTeam, size = 56.dp)
                         Column {
-                            Text(user?.name ?: "User", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text(user?.email ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val handle = user?.username?.removePrefix("@").orEmpty()
+                            val displayHandle = if (handle.isNotBlank()) "@$handle" else "@user"
+                            Text(
+                                text = user?.name?.takeIf { it.isNotBlank() } ?: displayHandle,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = displayHandle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (!user?.email.isNullOrBlank() && user?.email != user?.username) {
+                                Text(
+                                    text = user?.email.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             Spacer(modifier = Modifier.height(4.dp))
                             StatusPill(uiState.currentRole.label, MaterialTheme.colorScheme.primary)
                         }
@@ -76,6 +100,13 @@ fun ProfileScreen(
                     Text(
                         text = myTeam?.let { "Club: ${it.name} (${it.location})" } ?: "No club linked yet",
                         style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    val publicHandle = user?.username?.removePrefix("@")?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "your username"
+                    Text(
+                        text = "Private: Only you can see your full name and email. Other users only see $publicHandle.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -118,7 +149,7 @@ fun ProfileScreen(
 
         item {
             OutlinedButton(
-                onClick = onSignOut,
+                onClick = { showSignOutDialog = true },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("sign_out_button")
@@ -128,6 +159,47 @@ fun ProfileScreen(
                 Text("Sign Out")
             }
         }
+    }
+
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Sign Out?") },
+            text = {
+                val handle = user?.username?.removePrefix("@").orEmpty()
+                val displayHandle = if (handle.isNotBlank()) "@$handle" else "your account"
+                Text(
+                    "Are you sure you want to sign out of $displayHandle? You will need to sign in again to access your team and matches."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showSignOutDialog = false
+                        onSignOut()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_sign_out_button")
+                ) {
+                    Text("Sign Out")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showSignOutDialog = false },
+                    modifier = Modifier.testTag("cancel_sign_out_button")
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 

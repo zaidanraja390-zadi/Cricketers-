@@ -87,10 +87,16 @@ fun AdminPanelScreen(
                                         )
                                         Text(CricketFormatters.formatShortDate(rep.createdAt), style = MaterialTheme.typography.labelSmall)
                                     }
-                                    Text("Reported User: ${rep.reportedUserName}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    val reportedHandle = uiState.users.firstOrNull { it.id == rep.reportedUserId }
+                                        ?.username?.removePrefix("@")?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                                        ?: rep.reportedUserName
+                                    val reporterHandle = uiState.users.firstOrNull { it.id == rep.reporterUserId }
+                                        ?.username?.removePrefix("@")?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                                        ?: rep.reporterName
+                                    Text("Reported User: $reportedHandle", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Text("Reason: ${rep.reason}", style = MaterialTheme.typography.bodySmall)
                                     Text("Message: \"${rep.targetText}\"", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("Reported by: ${rep.reporterName}", style = MaterialTheme.typography.labelSmall)
+                                    Text("Reported by: $reporterHandle", style = MaterialTheme.typography.labelSmall)
 
                                     if (rep.status == ReportStatus.OPEN.name) {
                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -120,8 +126,12 @@ fun AdminPanelScreen(
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column {
-                                        Text(user.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                        Text(user.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        val handle = user.username.removePrefix("@")
+                                        Text(
+                                            text = if (handle.isNotBlank()) "@$handle" else "@user",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
                                     if (user.isSuspended) {
                                         StatusPill("SUSPENDED", MaterialTheme.colorScheme.error)
@@ -155,8 +165,11 @@ fun AdminPanelScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     TeamCrestAvatar(team = team, size = 40.dp)
                                     Column(modifier = Modifier.weight(1f)) {
+                                        val capHandle = uiState.users.firstOrNull { it.id == team.captainId }
+                                            ?.username?.removePrefix("@")?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                                            ?: team.captainName
                                         Text(team.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                        Text("Capt: ${team.captainName} • ${team.location}", style = MaterialTheme.typography.bodySmall)
+                                        Text("Capt: $capHandle • ${team.location}", style = MaterialTheme.typography.bodySmall)
                                     }
                                     if (team.isSuspended) StatusPill("SUSPENDED", MaterialTheme.colorScheme.error)
                                 }

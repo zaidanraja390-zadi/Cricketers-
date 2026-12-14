@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -66,12 +67,13 @@ fun AuthScreen(
     teams: List<TeamEntity>,
     authError: String?,
     onLogin: (String, String) -> Unit,
-    onRegister: (String, String, String, UserRole, String?) -> Unit,
+    onRegister: (String, String, String, String, UserRole, String?) -> Unit,
     onClearError: () -> Unit
 ) {
     var modeIndex by remember { mutableIntStateOf(0) } // 0 = Sign In, 1 = Register
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var selectedRole by remember { mutableStateOf(UserRole.CAPTAIN) }
     var selectedTeamId by remember(teams) { mutableStateOf(teams.firstOrNull()?.id) }
@@ -173,18 +175,32 @@ fun AuthScreen(
                                 .fillMaxWidth()
                                 .testTag("register_name_input")
                         )
+
+                        OutlinedTextField(
+                            value = email,
+                            onValueChange = { email = it; onClearError() },
+                            label = { Text("Email") },
+                            placeholder = { Text("e.g. player@example.com") },
+                            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("register_email_input")
+                        )
                     }
 
                     OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it; onClearError() },
-                        label = { Text("Email") },
-                        leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        value = username,
+                        onValueChange = { username = it; onClearError() },
+                        label = { Text("Username") },
+                        placeholder = { Text("e.g. virat_18") },
+                        leadingIcon = { Icon(Icons.Default.AlternateEmail, contentDescription = null) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("auth_email_input")
+                            .testTag("auth_username_input")
                     )
 
                     OutlinedTextField(
@@ -267,11 +283,12 @@ fun AuthScreen(
                     Button(
                         onClick = {
                             if (modeIndex == 0) {
-                                onLogin(email, password)
+                                onLogin(username, password)
                             } else {
                                 onRegister(
                                     name,
                                     email,
+                                    username,
                                     password,
                                     selectedRole,
                                     if (selectedRole == UserRole.PLAYER) selectedTeamId else null

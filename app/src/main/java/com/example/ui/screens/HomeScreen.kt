@@ -155,8 +155,9 @@ fun HomeScreen(
                     }
 
                     Column {
+                        val handle = user?.username?.removePrefix("@").orEmpty()
                         Text(
-                            text = "Welcome, ${user?.name ?: "Player"}",
+                            text = if (handle.isNotBlank()) "Welcome, @$handle" else "Welcome",
                             style = MaterialTheme.typography.headlineMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold

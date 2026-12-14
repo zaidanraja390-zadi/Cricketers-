@@ -140,19 +140,19 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         _authError.value = null
     }
 
-    fun login(email: String, password: String) {
+    fun login(username: String, password: String) {
         viewModelScope.launch {
             _authError.value = null
-            repository.login(email, password).onFailure {
+            repository.login(username, password).onFailure {
                 _authError.value = it.message ?: "Login failed."
             }
         }
     }
 
-    fun register(name: String, email: String, password: String, role: UserRole, joinTeamId: String?) {
+    fun register(name: String, email: String, username: String, password: String, role: UserRole, joinTeamId: String?) {
         viewModelScope.launch {
             _authError.value = null
-            repository.register(name, email, password, role, joinTeamId).onFailure {
+            repository.register(name, email, username, password, role, joinTeamId).onFailure {
                 _authError.value = it.message ?: "Registration failed."
             }
         }
@@ -260,7 +260,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
     ) {
         val state = uiState.value
         val user = state.currentUser ?: return
-        val teamName = state.myTeam?.name ?: user.name
+        val teamName = state.myTeam?.name ?: "@${user.username.removePrefix("@")}"
         viewModelScope.launch {
             repository.respondToInvitation(matchId, user, teamName, newStatus, counterVenue, counterOvers, counterDateMillis, note)
                 .onSuccess { _toastEvents.tryEmit("Match status updated to ${newStatus.label}.") }

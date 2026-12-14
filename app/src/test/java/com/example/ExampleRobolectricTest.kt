@@ -59,8 +59,11 @@ class ExampleRobolectricTest {
         assertTrue(repo.allUsers.first().isEmpty())
         assertTrue(repo.allTeams.first().isEmpty())
 
-        // Register two genuine captains and teams
-        val cap1 = repo.register("Real Captain One", "cap1@example.com", "secret12", UserRole.CAPTAIN).getOrThrow()
+        // Register two genuine captains with email + username + password, sign in with username only
+        val cap1 = repo.register("Real Captain One", "cap1@example.com", "captain_one", "secret12", UserRole.CAPTAIN).getOrThrow()
+        repo.logout()
+        val loginRes = repo.login("captain_one", "secret12")
+        assertTrue(loginRes.isSuccess)
         val home = repo.registerOrUpdateTeam(
             existingTeamId = null,
             name = "City Strikers",
@@ -87,7 +90,7 @@ class ExampleRobolectricTest {
         )
         assertTrue(dupTeam.isFailure)
 
-        val cap2 = repo.register("Real Captain Two", "cap2@example.com", "secret12", UserRole.CAPTAIN).getOrThrow()
+        val cap2 = repo.register("Real Captain Two", "cap2@example.com", "captain_two", "secret12", UserRole.CAPTAIN).getOrThrow()
         val away = repo.registerOrUpdateTeam(
             existingTeamId = null,
             name = "Metro Challengers",

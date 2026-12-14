@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.model.BallEventEntity
 import com.example.data.model.ChatMessageEntity
 import com.example.data.model.ContentReportEntity
@@ -26,7 +28,7 @@ import com.example.data.model.UserEntity
         NotificationEntity::class,
         ContentReportEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class PitchPulseDatabase : RoomDatabase() {
@@ -36,13 +38,23 @@ abstract class PitchPulseDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: PitchPulseDatabase? = null
 
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN username TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE users SET username = email WHERE username = ''")
+            }
+        }
+
         fun getInstance(context: Context): PitchPulseDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     PitchPulseDatabase::class.java,
                     "pitchpulse_cricket.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

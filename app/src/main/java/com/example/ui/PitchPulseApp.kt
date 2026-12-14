@@ -1,5 +1,15 @@
 package com.example.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -8,7 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,8 +33,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,7 +50,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -59,6 +69,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.data.model.ChatType
+import com.example.ui.components.AppLaunchSplash
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.LivePulseBadge
 import com.example.ui.screens.AdminPanelScreen
@@ -98,29 +109,33 @@ fun PitchPulseApp(viewModel: MainViewModel) {
     val authError by viewModel.authError.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    var showLaunchSplash by rememberSaveable { mutableStateOf(true) }
+
     LaunchedEffect(Unit) {
         viewModel.toastEvents.collect { msg ->
             snackbarHostState.showSnackbar(msg)
         }
     }
 
-    if (!uiState.isReady) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
-        return
-    }
-
-    if (uiState.currentUser == null) {
-        AuthScreen(
-            teams = uiState.teams,
-            authError = authError,
-            onLogin = viewModel::login,
-            onRegister = viewModel::register,
-            onClearError = viewModel::clearAuthError
-        )
-        return
-    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (uiState.isReady) {
+            AnimatedContent(
+                targetState = uiState.currentUser == null,
+                transitionSpec = {
+                    (fadeIn(tween(300)) + scaleIn(initialScale = 0.97f, animationSpec = tween(300)))
+                        .togetherWith(fadeOut(tween(220)))
+                },
+                label = "auth_content_transition"
+            ) { isLoggedOut ->
+                if (isLoggedOut) {
+                    AuthScreen(
+                        teams = uiState.teams,
+                        authError = authError,
+                        onLogin = viewModel::login,
+                        onRegister = viewModel::register,
+                        onClearError = viewModel::clearAuthError
+                    )
+                } else {
 
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -290,7 +305,19 @@ fun PitchPulseApp(viewModel: MainViewModel) {
                 NavHost(
                     navController = navController,
                     startDestination = "home",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    enterTransition = {
+                        fadeIn(tween(220)) + slideInHorizontally(initialOffsetX = { it / 12 }, animationSpec = tween(220))
+                    },
+                    exitTransition = {
+                        fadeOut(tween(180))
+                    },
+                    popEnterTransition = {
+                        fadeIn(tween(220)) + slideInHorizontally(initialOffsetX = { -it / 12 }, animationSpec = tween(220))
+                    },
+                    popExitTransition = {
+                        fadeOut(tween(180)) + slideOutHorizontally(targetOffsetX = { it / 12 }, animationSpec = tween(180))
+                    }
                 ) {
                     composable("home") {
                         HomeScreen(
@@ -443,6 +470,21 @@ fun PitchPulseApp(viewModel: MainViewModel) {
                     }
                 }
             }
+        }
+    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showLaunchSplash || !uiState.isReady,
+            exit = fadeOut(tween(380)) + scaleOut(targetScale = 1.08f, animationSpec = tween(380)),
+            label = "app_launch_splash"
+        ) {
+            AppLaunchSplash(
+                isDataReady = uiState.isReady,
+                onSplashFinished = { showLaunchSplash = false }
+            )
         }
     }
 }

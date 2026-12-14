@@ -78,7 +78,7 @@ fun FindTeamsScreen(
                 (query.isBlank() ||
                     team.name.contains(query, ignoreCase = true) ||
                     team.location.contains(query, ignoreCase = true) ||
-                    team.captainName.contains(query, ignoreCase = true))
+                    (uiState.users.firstOrNull { it.id == team.captainId }?.username ?: team.captainName).contains(query, ignoreCase = true))
         }
     }
 
@@ -179,8 +179,11 @@ fun FindTeamsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                val captainHandle = uiState.users.firstOrNull { it.id == team.captainId }
+                                    ?.username?.removePrefix("@")?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                                    ?: team.captainName
                                 Text(
-                                    text = "Capt: ${team.captainName} • ${squad.size} players • ${team.wins}W-${team.losses}L",
+                                    text = "Capt: $captainHandle • ${squad.size} players • ${team.wins}W-${team.losses}L",
                                     style = MaterialTheme.typography.labelMedium
                                 )
                             }

@@ -8,6 +8,7 @@ data class UserEntity(
     @PrimaryKey val id: String,
     val name: String,
     val email: String,
+    val username: String,
     val passwordHash: String,
     val role: String = UserRole.PLAYER.name,
     val teamId: String? = null,
