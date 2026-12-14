@@ -6,6 +6,7 @@ import com.example.data.model.ChatMessageEntity
 import com.example.data.model.ChatType
 import com.example.data.model.ContentReportEntity
 import com.example.data.model.ExtraType
+import com.example.data.model.JoinRequestStatus
 import com.example.data.model.MatchEntity
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchStatus
@@ -15,6 +16,7 @@ import com.example.data.model.PlayerMatchStatEntity
 import com.example.data.model.PlayerRole
 import com.example.data.model.TeamCategory
 import com.example.data.model.TeamEntity
+import com.example.data.model.TeamJoinRequestEntity
 import com.example.data.model.TossDecision
 import com.example.data.model.UserEntity
 import com.example.data.model.UserRole
@@ -40,7 +42,8 @@ data class AppUiState(
     val matchStats: List<PlayerMatchStatEntity> = emptyList(),
     val messages: List<ChatMessageEntity> = emptyList(),
     val notifications: List<NotificationEntity> = emptyList(),
-    val reports: List<ContentReportEntity> = emptyList()
+    val reports: List<ContentReportEntity> = emptyList(),
+    val teamJoinRequests: List<TeamJoinRequestEntity> = emptyList()
 ) {
     val myTeam: TeamEntity?
         get() = currentUser?.teamId?.let { tid -> teams.firstOrNull { it.id == tid } }
@@ -56,6 +59,19 @@ data class AppUiState(
 
     val liveMatches: List<MatchEntity>
         get() = matches.filter { it.status == MatchStatus.LIVE.name }
+
+    val registeredPlayerUsers: List<UserEntity>
+        get() = users.filter { !it.isSuspended && it.role == UserRole.PLAYER.name }
+
+    val myPendingJoinRequests: List<TeamJoinRequestEntity>
+        get() = currentUser?.let { u ->
+            teamJoinRequests.filter { it.playerUserId == u.id && it.status == JoinRequestStatus.PENDING.name }
+        } ?: emptyList()
+
+    val myTeamPendingSentRequests: List<TeamJoinRequestEntity>
+        get() = myTeam?.let { t ->
+            teamJoinRequests.filter { it.teamId == t.id && it.status == JoinRequestStatus.PENDING.name }
+        } ?: emptyList()
 
     fun canScoreMatch(match: MatchEntity): Boolean {
         val user = currentUser ?: return false
@@ -105,7 +121,11 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         ActivitySlice(matches, stats, messages, notifications, reports)
     }
 
-    val uiState: StateFlow<AppUiState> = combine(coreDataFlow, activityDataFlow) { core, act ->
+    val uiState: StateFlow<AppUiState> = combine(
+        coreDataFlow,
+        activityDataFlow,
+        repository.allTeamJoinRequests
+    ) { core, act, joinRequests ->
         AppUiState(
             isReady = core.seeded,
             currentUser = core.user,
@@ -116,7 +136,8 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
             matchStats = act.stats,
             messages = act.messages,
             notifications = act.notifications,
-            reports = act.reports
+            reports = act.reports,
+            teamJoinRequests = joinRequests
         )
     }.stateIn(
         scope = viewModelScope,
@@ -221,6 +242,46 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         viewModelScope.launch {
             repository.togglePlayerScorerPermission(playerId)
                 .onSuccess { _toastEvents.tryEmit("Updated scorer permission.") }
+        }
+    }
+
+    fun sendTeamJoinRequest(targetPlayerUserId: String, message: String = "", onSuccess: () -> Unit = {}) {
+        val state = uiState.value
+        val user = state.currentUser ?: return
+        val myTeam = state.myTeam
+        if (myTeam == null || !state.isCaptainOf(myTeam.id)) {
+            _toastEvents.tryEmit("Register as a team captain first to invite players.")
+            return
+        }
+        viewModelScope.launch {
+            repository.sendTeamJoinRequest(myTeam, user, targetPlayerUserId, message)
+                .onSuccess { req ->
+                    _toastEvents.tryEmit("Team request sent to ${req.playerUsername}.")
+                    onSuccess()
+                }
+                .onFailure { _toastEvents.tryEmit(it.message ?: "Failed to send join request.") }
+        }
+    }
+
+    fun respondToTeamJoinRequest(requestId: String, accept: Boolean) {
+        val user = uiState.value.currentUser ?: return
+        viewModelScope.launch {
+            repository.respondToTeamJoinRequest(requestId, user, accept)
+                .onSuccess { req ->
+                    _toastEvents.tryEmit(
+                        if (accept) "Welcome to ${req.teamName}!" else "Declined invitation from ${req.teamName}."
+                    )
+                }
+                .onFailure { _toastEvents.tryEmit(it.message ?: "Could not respond to request.") }
+        }
+    }
+
+    fun cancelTeamJoinRequest(requestId: String) {
+        val user = uiState.value.currentUser ?: return
+        viewModelScope.launch {
+            repository.cancelTeamJoinRequest(requestId, user)
+                .onSuccess { _toastEvents.tryEmit("Join request cancelled.") }
+                .onFailure { _toastEvents.tryEmit(it.message ?: "Failed to cancel request.") }
         }
     }
 

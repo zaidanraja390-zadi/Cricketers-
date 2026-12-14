@@ -14,6 +14,7 @@ import com.example.data.model.NotificationEntity
 import com.example.data.model.PlayerEntity
 import com.example.data.model.PlayerMatchStatEntity
 import com.example.data.model.TeamEntity
+import com.example.data.model.TeamJoinRequestEntity
 import com.example.data.model.UserEntity
 
 @Database(
@@ -26,9 +27,10 @@ import com.example.data.model.UserEntity
         PlayerMatchStatEntity::class,
         ChatMessageEntity::class,
         NotificationEntity::class,
-        ContentReportEntity::class
+        ContentReportEntity::class,
+        TeamJoinRequestEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class PitchPulseDatabase : RoomDatabase() {
@@ -45,6 +47,31 @@ abstract class PitchPulseDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `team_join_requests` (
+                        `id` TEXT NOT NULL,
+                        `teamId` TEXT NOT NULL,
+                        `teamName` TEXT NOT NULL,
+                        `teamLocation` TEXT NOT NULL,
+                        `teamCategory` TEXT NOT NULL,
+                        `captainId` TEXT NOT NULL,
+                        `captainUsername` TEXT NOT NULL,
+                        `playerUserId` TEXT NOT NULL,
+                        `playerUsername` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `message` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): PitchPulseDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -52,7 +79,7 @@ abstract class PitchPulseDatabase : RoomDatabase() {
                     PitchPulseDatabase::class.java,
                     "pitchpulse_cricket.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

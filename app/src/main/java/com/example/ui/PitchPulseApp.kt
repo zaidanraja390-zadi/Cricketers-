@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material3.Badge
@@ -83,6 +84,7 @@ import com.example.ui.screens.LiveScoreSpotlightCard
 import com.example.ui.screens.MatchesScreen
 import com.example.ui.screens.MyTeamScreen
 import com.example.ui.screens.NotificationsScreen
+import com.example.ui.screens.PlayersScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.StatsScreen
 import com.example.viewmodel.MainViewModel
@@ -149,6 +151,7 @@ fun PitchPulseApp(viewModel: MainViewModel) {
         currentRoute == "home" -> "Cricketers"
         currentRoute == "my_team" -> "My Team"
         currentRoute == "find_teams" -> "Find Teams"
+        currentRoute == "players" -> "Players"
         currentRoute.startsWith("matches") -> "Matches & Schedule"
         currentRoute == "live_scores" -> "Live Scores"
         currentRoute.startsWith("live_match") -> "Match Center"
@@ -288,6 +291,12 @@ fun PitchPulseApp(viewModel: MainViewModel) {
                             )
                         }
                         NavigationRailItem(
+                            selected = currentRoute == "players",
+                            onClick = { navController.navigate("players") },
+                            icon = { Icon(Icons.Default.PersonSearch, contentDescription = "Players") },
+                            label = { Text("Players") }
+                        )
+                        NavigationRailItem(
                             selected = currentRoute == "live_scores",
                             onClick = { navController.navigate("live_scores") },
                             icon = { Icon(Icons.Default.SportsCricket, contentDescription = "Live Scores") },
@@ -326,6 +335,7 @@ fun PitchPulseApp(viewModel: MainViewModel) {
                             onOpenLiveScores = { navController.navigate("live_scores") },
                             onOpenMyTeam = { navigateTopLevel("my_team") },
                             onOpenFindTeams = { navigateTopLevel("find_teams") },
+                            onOpenPlayers = { navController.navigate("players") },
                             onOpenMatches = { navigateTopLevel("matches?tab=0") },
                             onOpenStats = { navController.navigate("stats") },
                             onOpenCaptainDashboard = { navController.navigate("captain_dashboard") },
@@ -338,17 +348,30 @@ fun PitchPulseApp(viewModel: MainViewModel) {
                         MyTeamScreen(
                             uiState = uiState,
                             onSaveTeam = viewModel::saveTeam,
+                            onDeleteTeam = viewModel::deleteTeam,
                             onSavePlayer = viewModel::savePlayer,
                             onRemovePlayer = viewModel::removePlayer,
                             onOpenTeamChat = { teamId -> navController.navigate("chat?channelId=$teamId") },
-                            onOpenCaptainDashboard = { navController.navigate("captain_dashboard") }
+                            onOpenCaptainDashboard = { navController.navigate("captain_dashboard") },
+                            onOpenPlayers = { navController.navigate("players") },
+                            onRespondToJoinRequest = viewModel::respondToTeamJoinRequest
                         )
                     }
 
                     composable("find_teams") {
                         FindTeamsScreen(
                             uiState = uiState,
-                            onSendMatchInvite = viewModel::sendMatchInvite
+                            onSendMatchInvite = viewModel::sendMatchInvite,
+                            onOpenPlayers = { navController.navigate("players") }
+                        )
+                    }
+
+                    composable("players") {
+                        PlayersScreen(
+                            uiState = uiState,
+                            onSendJoinRequest = viewModel::sendTeamJoinRequest,
+                            onRespondToJoinRequest = viewModel::respondToTeamJoinRequest,
+                            onCancelJoinRequest = viewModel::cancelTeamJoinRequest
                         )
                     }
 
@@ -429,9 +452,11 @@ fun PitchPulseApp(viewModel: MainViewModel) {
                             onPostAnnouncement = { teamId, text ->
                                 viewModel.sendChatMessage(teamId, ChatType.TEAM, text, null, isAnnouncement = true)
                             },
+                            onDeleteTeam = viewModel::deleteTeam,
                             onOpenMyTeam = { navigateTopLevel("my_team") },
                             onOpenMatches = { navigateTopLevel("matches?tab=1") },
-                            onOpenTeamChat = { teamId -> navController.navigate("chat?channelId=$teamId") }
+                            onOpenTeamChat = { teamId -> navController.navigate("chat?channelId=$teamId") },
+                            onOpenPlayers = { navController.navigate("players") }
                         )
                     }
 
@@ -454,7 +479,8 @@ fun PitchPulseApp(viewModel: MainViewModel) {
                             onMarkRead = viewModel::markNotificationRead,
                             onMarkAllRead = viewModel::markAllNotificationsRead,
                             onOpenMatch = { matchId -> navController.navigate("live_match/$matchId") },
-                            onOpenChat = { channelId -> navController.navigate("chat?channelId=$channelId") }
+                            onOpenChat = { channelId -> navController.navigate("chat?channelId=$channelId") },
+                            onOpenPlayers = { navController.navigate("players") }
                         )
                     }
 

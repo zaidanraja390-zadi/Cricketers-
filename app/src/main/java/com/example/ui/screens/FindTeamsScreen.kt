@@ -32,6 +32,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,7 +67,8 @@ import com.example.viewmodel.AppUiState
 @Composable
 fun FindTeamsScreen(
     uiState: AppUiState,
-    onSendMatchInvite: (TeamEntity, MatchFormat, Int, Long, String, String, () -> Unit) -> Unit
+    onSendMatchInvite: (TeamEntity, MatchFormat, Int, Long, String, String, () -> Unit) -> Unit,
+    onOpenPlayers: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<TeamCategory?>(null) }
@@ -89,6 +93,24 @@ fun FindTeamsScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
+                    selected = true,
+                    onClick = {},
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                ) {
+                    Text("Teams (${uiState.teams.size})")
+                }
+                SegmentedButton(
+                    selected = false,
+                    onClick = onOpenPlayers,
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    modifier = Modifier.testTag("switch_to_players_tab")
+                ) {
+                    Text("Players (${uiState.registeredPlayerUsers.size})")
+                }
+            }
+
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },

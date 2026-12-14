@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.model.NotificationType
 import com.example.data.model.UserRole
 import com.example.ui.components.CricketFormatters
 import com.example.ui.components.EmptyStateCard
@@ -209,7 +210,8 @@ fun NotificationsScreen(
     onMarkRead: (String) -> Unit,
     onMarkAllRead: () -> Unit,
     onOpenMatch: (String) -> Unit,
-    onOpenChat: (String) -> Unit
+    onOpenChat: (String) -> Unit,
+    onOpenPlayers: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -243,6 +245,7 @@ fun NotificationsScreen(
                         onClick = {
                             onMarkRead(item.id)
                             when {
+                                item.type == NotificationType.TEAM_INVITE.name -> onOpenPlayers()
                                 !item.targetMatchId.isNullOrBlank() -> onOpenMatch(item.targetMatchId)
                                 !item.targetChannelId.isNullOrBlank() -> onOpenChat(item.targetChannelId)
                             }

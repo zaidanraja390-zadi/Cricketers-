@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,10 +33,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -83,15 +87,19 @@ import com.example.viewmodel.AppUiState
 fun MyTeamScreen(
     uiState: AppUiState,
     onSaveTeam: (String?, String, String, TeamCategory, String, String, Long, String?, () -> Unit) -> Unit,
+    onDeleteTeam: (String) -> Unit,
     onSavePlayer: (String?, String, String, Int, PlayerRole, String, String, String?, Boolean, () -> Unit) -> Unit,
     onRemovePlayer: (String, String) -> Unit,
     onOpenTeamChat: (String) -> Unit,
-    onOpenCaptainDashboard: () -> Unit
+    onOpenCaptainDashboard: () -> Unit,
+    onOpenPlayers: () -> Unit,
+    onRespondToJoinRequest: (String, Boolean) -> Unit
 ) {
     val myTeam = uiState.myTeam
     val canManage = myTeam != null && uiState.isCaptainOf(myTeam.id)
     var selectedRoleFilter by remember { mutableStateOf<PlayerRole?>(null) }
     var showTeamDialog by remember { mutableStateOf(false) }
+    var showDeleteTeamDialog by remember { mutableStateOf(false) }
     var editingPlayer by remember { mutableStateOf<PlayerEntity?>(null) }
     var showAddPlayerDialog by remember { mutableStateOf(false) }
     var detailPlayer by remember { mutableStateOf<PlayerEntity?>(null) }
@@ -114,27 +122,70 @@ fun MyTeamScreen(
         }
     ) { innerPadding ->
         if (myTeam == null) {
-            Box(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(20.dp),
-                contentAlignment = Alignment.Center
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                EmptyStateCard(
-                    title = "No Team Registered Yet",
-                    subtitle = "Register your cricket club to recruit players, send challenges, and track live match scores.",
-                    action = {
-                        Button(
-                            onClick = { showTeamDialog = true },
-                            modifier = Modifier.testTag("create_team_button")
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Register Cricket Team")
-                        }
+                if (uiState.myPendingJoinRequests.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "Team Join Requests (${uiState.myPendingJoinRequests.size})",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
-                )
+                    items(uiState.myPendingJoinRequests, key = { "my_req_${it.id}" }) { req ->
+                        val team = uiState.teams.firstOrNull { it.id == req.teamId }
+                        TeamJoinRequestCard(
+                            request = req,
+                            team = team,
+                            canAccept = true,
+                            onAccept = { onRespondToJoinRequest(req.id, true) },
+                            onDecline = { onRespondToJoinRequest(req.id, false) }
+                        )
+                    }
+                }
+
+                item {
+                    EmptyStateCard(
+                        title = if (uiState.currentRole == UserRole.PLAYER) {
+                            "Not on a Team Yet"
+                        } else {
+                            "No Team Registered Yet"
+                        },
+                        subtitle = if (uiState.currentRole == UserRole.PLAYER) {
+                            "Accept a captain's join request to join their squad, or register your own club."
+                        } else {
+                            "Register your cricket club to recruit players, send challenges, and track live match scores."
+                        },
+                        action = {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { showTeamDialog = true },
+                                    modifier = Modifier.testTag("create_team_button")
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Register Cricket Team")
+                                }
+                                OutlinedButton(
+                                    onClick = onOpenPlayers,
+                                    modifier = Modifier.testTag("my_team_browse_players_button")
+                                ) {
+                                    Icon(Icons.Default.PersonSearch, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("View Players & Requests")
+                                }
+                            }
+                        }
+                    )
+                }
             }
         } else {
             LazyColumn(
@@ -176,11 +227,23 @@ fun MyTeamScreen(
                                     }
                                 }
                                 if (canManage) {
-                                    IconButton(
-                                        onClick = { showTeamDialog = true },
-                                        modifier = Modifier.testTag("edit_team_button")
-                                    ) {
-                                        Icon(Icons.Default.Edit, contentDescription = "Edit Team")
+                                    Row {
+                                        IconButton(
+                                            onClick = { showTeamDialog = true },
+                                            modifier = Modifier.testTag("edit_team_button")
+                                        ) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit Team")
+                                        }
+                                        IconButton(
+                                            onClick = { showDeleteTeamDialog = true },
+                                            modifier = Modifier.testTag("delete_team_button")
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = "Delete Team",
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -227,6 +290,19 @@ fun MyTeamScreen(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text("Captain Hub")
                                     }
+                                }
+                            }
+
+                            if (canManage) {
+                                OutlinedButton(
+                                    onClick = onOpenPlayers,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("invite_players_button")
+                                ) {
+                                    Icon(Icons.Default.GroupAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Invite Registered Players")
                                 }
                             }
                         }
@@ -311,9 +387,55 @@ fun MyTeamScreen(
         TeamFormDialog(
             existing = myTeam,
             onDismiss = { showTeamDialog = false },
+            onDeleteRequested = if (canManage) {
+                {
+                    showTeamDialog = false
+                    showDeleteTeamDialog = true
+                }
+            } else null,
             onSave = { name, loc, cat, phone, desc, colorHex, logoUri ->
                 onSaveTeam(myTeam?.id, name, loc, cat, phone, desc, colorHex, logoUri) {
                     showTeamDialog = false
+                }
+            }
+        )
+    }
+
+    if (showDeleteTeamDialog && myTeam != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteTeamDialog = false },
+            icon = {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Delete ${myTeam.name}?") },
+            text = {
+                Text("This will permanently remove your team, squad roster, team chat, and pending fixtures. This action cannot be undone.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteTeamDialog = false
+                        onDeleteTeam(myTeam.id)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier.testTag("confirm_delete_team_button")
+                ) {
+                    Text("Delete Team")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteTeamDialog = false },
+                    modifier = Modifier.testTag("cancel_delete_team_button")
+                ) {
+                    Text("Cancel")
                 }
             }
         )
@@ -370,6 +492,7 @@ fun StatMiniBox(label: String, value: String, modifier: Modifier = Modifier) {
 fun TeamFormDialog(
     existing: TeamEntity?,
     onDismiss: () -> Unit,
+    onDeleteRequested: (() -> Unit)? = null,
     onSave: (String, String, TeamCategory, String, String, Long, String?) -> Unit
 ) {
     var name by remember { mutableStateOf(existing?.name ?: "") }
@@ -430,6 +553,21 @@ fun TeamFormDialog(
                     Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(if (logoUri != null) "Logo Selected (Change)" else "Pick Custom Team Logo")
+                }
+
+                if (existing != null && onDeleteRequested != null) {
+                    OutlinedButton(
+                        onClick = onDeleteRequested,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dialog_delete_team_button"),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Delete Team")
+                    }
                 }
             }
         },

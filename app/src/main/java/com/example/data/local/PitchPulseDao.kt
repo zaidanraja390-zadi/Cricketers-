@@ -13,6 +13,7 @@ import com.example.data.model.NotificationEntity
 import com.example.data.model.PlayerEntity
 import com.example.data.model.PlayerMatchStatEntity
 import com.example.data.model.TeamEntity
+import com.example.data.model.TeamJoinRequestEntity
 import com.example.data.model.UserEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -223,4 +224,48 @@ interface PitchPulseDao {
 
     @Query("DELETE FROM content_reports WHERE id IN (:ids)")
     suspend fun deleteReportsByIds(ids: List<String>)
+
+    // Team deletion cleanup
+    @Query("DELETE FROM players WHERE teamId = :teamId")
+    suspend fun deletePlayersByTeamId(teamId: String)
+
+    @Query("UPDATE users SET teamId = NULL, playerId = NULL WHERE teamId = :teamId")
+    suspend fun clearTeamFromUsers(teamId: String)
+
+    @Query("DELETE FROM chat_messages WHERE channelId = :channelId")
+    suspend fun deleteMessagesByChannel(channelId: String)
+
+    @Query("DELETE FROM chat_messages WHERE channelId IN (:channelIds)")
+    suspend fun deleteMessagesByChannels(channelIds: List<String>)
+
+    @Query("SELECT id FROM matches WHERE (homeTeamId = :teamId OR awayTeamId = :teamId) AND status != 'COMPLETED'")
+    suspend fun getNonCompletedMatchIdsForTeam(teamId: String): List<String>
+
+    @Query("DELETE FROM ball_events WHERE matchId IN (:matchIds)")
+    suspend fun deleteBallEventsByMatchIds(matchIds: List<String>)
+
+    @Query("DELETE FROM player_match_stats WHERE matchId IN (:matchIds)")
+    suspend fun deleteMatchStatsByMatchIds(matchIds: List<String>)
+
+    @Query("UPDATE users SET teamId = NULL, playerId = NULL WHERE playerId = :playerId")
+    suspend fun clearTeamFromUserByPlayerId(playerId: String)
+
+    // Team Join Requests
+    @Query("SELECT * FROM team_join_requests ORDER BY updatedAt DESC")
+    fun observeAllTeamJoinRequests(): Flow<List<TeamJoinRequestEntity>>
+
+    @Query("SELECT * FROM team_join_requests WHERE id = :requestId LIMIT 1")
+    suspend fun getTeamJoinRequestById(requestId: String): TeamJoinRequestEntity?
+
+    @Query("SELECT * FROM team_join_requests WHERE teamId = :teamId AND playerUserId = :playerUserId AND status = 'PENDING' LIMIT 1")
+    suspend fun getPendingJoinRequest(teamId: String, playerUserId: String): TeamJoinRequestEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTeamJoinRequest(request: TeamJoinRequestEntity)
+
+    @Update
+    suspend fun updateTeamJoinRequest(request: TeamJoinRequestEntity)
+
+    @Query("DELETE FROM team_join_requests WHERE teamId = :teamId")
+    suspend fun deleteTeamJoinRequestsByTeamId(teamId: String)
 }

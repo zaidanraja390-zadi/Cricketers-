@@ -8,6 +8,7 @@ import com.example.data.model.ChatMessageEntity
 import com.example.data.model.ChatType
 import com.example.data.model.ContentReportEntity
 import com.example.data.model.ExtraType
+import com.example.data.model.JoinRequestStatus
 import com.example.data.model.MatchEntity
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchStatus
@@ -19,6 +20,7 @@ import com.example.data.model.PlayerRole
 import com.example.data.model.ReportStatus
 import com.example.data.model.TeamCategory
 import com.example.data.model.TeamEntity
+import com.example.data.model.TeamJoinRequestEntity
 import com.example.data.model.TossDecision
 import com.example.data.model.UserEntity
 import com.example.data.model.UserRole
@@ -48,6 +50,7 @@ class CricketRepository(
     val allMatchStats: Flow<List<PlayerMatchStatEntity>> = dao.observeAllPlayerMatchStats()
     val allMessages: Flow<List<ChatMessageEntity>> = dao.observeAllMessages()
     val allReports: Flow<List<ContentReportEntity>> = dao.observeAllReports()
+    val allTeamJoinRequests: Flow<List<TeamJoinRequestEntity>> = dao.observeAllTeamJoinRequests()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val currentNotifications: Flow<List<NotificationEntity>> = sessionManager.currentUserId.flatMapLatest { uid ->
@@ -284,6 +287,7 @@ class CricketRepository(
     }
 
     suspend fun removePlayer(playerId: String): Result<Unit> {
+        dao.clearTeamFromUserByPlayerId(playerId)
         dao.deletePlayerById(playerId)
         return Result.success(Unit)
     }
@@ -292,6 +296,163 @@ class CricketRepository(
         val player = dao.getPlayerById(playerId)
             ?: return Result.failure(IllegalStateException("Player not found."))
         dao.updatePlayer(player.copy(isAuthorizedScorer = !player.isAuthorizedScorer))
+        return Result.success(Unit)
+    }
+
+    // --- Player Directory & Team Join Requests ---
+
+    suspend fun sendTeamJoinRequest(
+        team: TeamEntity,
+        captain: UserEntity,
+        targetPlayerUserId: String,
+        message: String = ""
+    ): Result<TeamJoinRequestEntity> {
+        if (captain.id == targetPlayerUserId) {
+            return Result.failure(IllegalArgumentException("You cannot send a join request to yourself."))
+        }
+        val targetUser = dao.getUserById(targetPlayerUserId)
+            ?: return Result.failure(IllegalStateException("Player account not found."))
+        if (targetUser.isSuspended) {
+            return Result.failure(IllegalStateException("This player account is suspended."))
+        }
+        if (targetUser.role != UserRole.PLAYER.name) {
+            return Result.failure(IllegalArgumentException("Only users registered as players can receive squad join requests."))
+        }
+        val targetHandle = targetUser.username.removePrefix("@")
+        if (targetUser.teamId != null) {
+            return Result.failure(IllegalStateException("@$targetHandle is already part of a team."))
+        }
+        if (dao.getPendingJoinRequest(team.id, targetUser.id) != null) {
+            return Result.failure(IllegalStateException("A join request is already pending for @$targetHandle."))
+        }
+
+        val captainHandle = captain.username.removePrefix("@")
+        val now = System.currentTimeMillis()
+        val request = TeamJoinRequestEntity(
+            id = "tjr_${UUID.randomUUID().toString().take(8)}",
+            teamId = team.id,
+            teamName = team.name,
+            teamLocation = team.location,
+            teamCategory = team.category,
+            captainId = captain.id,
+            captainUsername = "@$captainHandle",
+            playerUserId = targetUser.id,
+            playerUsername = "@$targetHandle",
+            status = JoinRequestStatus.PENDING.name,
+            message = message.trim().ifBlank { "Join ${team.name}!" },
+            createdAt = now,
+            updatedAt = now
+        )
+        dao.insertTeamJoinRequest(request)
+
+        dao.insertNotification(
+            NotificationEntity(
+                id = "not_${UUID.randomUUID().toString().take(8)}",
+                recipientUserId = targetUser.id,
+                type = NotificationType.TEAM_INVITE.name,
+                title = "Team Request from ${team.name}",
+                body = "@$captainHandle invited you to join ${team.name} (${team.location}).",
+                targetChannelId = request.id
+            )
+        )
+        return Result.success(request)
+    }
+
+    suspend fun respondToTeamJoinRequest(
+        requestId: String,
+        playerUser: UserEntity,
+        accept: Boolean
+    ): Result<TeamJoinRequestEntity> {
+        val request = dao.getTeamJoinRequestById(requestId)
+            ?: return Result.failure(IllegalStateException("Join request not found."))
+        if (request.playerUserId != playerUser.id) {
+            return Result.failure(IllegalStateException("This request belongs to another player."))
+        }
+        if (request.status != JoinRequestStatus.PENDING.name) {
+            return Result.failure(IllegalStateException("This request has already been handled."))
+        }
+
+        val latestUser = dao.getUserById(playerUser.id)
+            ?: return Result.failure(IllegalStateException("Player account not found."))
+        val playerHandle = "@${latestUser.username.removePrefix("@")}"
+
+        if (accept) {
+            if (latestUser.teamId != null) {
+                return Result.failure(IllegalStateException("You are already in a team."))
+            }
+            val team = dao.getTeamById(request.teamId)
+                ?: return Result.failure(IllegalStateException("This team no longer exists."))
+
+            val existingPlayers = dao.getPlayersByTeamOnce(team.id)
+            val usedJerseys = existingPlayers.map { it.jerseyNumber }.toSet()
+            var nextJersey = (existingPlayers.maxOfOrNull { it.jerseyNumber } ?: 10) + 1
+            while (nextJersey in usedJerseys && nextJersey < 999) {
+                nextJersey++
+            }
+            val pid = latestUser.playerId ?: "p_${UUID.randomUUID().toString().take(8)}"
+
+            dao.insertPlayer(
+                PlayerEntity(
+                    id = pid,
+                    teamId = team.id,
+                    userId = latestUser.id,
+                    name = playerHandle,
+                    jerseyNumber = nextJersey.coerceIn(1, 999),
+                    role = PlayerRole.ALL_ROUNDER.name
+                )
+            )
+            dao.updateUser(latestUser.copy(teamId = team.id, playerId = pid))
+
+            val updated = request.copy(
+                status = JoinRequestStatus.ACCEPTED.name,
+                updatedAt = System.currentTimeMillis()
+            )
+            dao.updateTeamJoinRequest(updated)
+
+            dao.insertNotification(
+                NotificationEntity(
+                    id = "not_${UUID.randomUUID().toString().take(8)}",
+                    recipientUserId = request.captainId,
+                    type = NotificationType.ACCEPTED.name,
+                    title = "Player Joined ${team.name}",
+                    body = "$playerHandle accepted your request and joined ${team.name}."
+                )
+            )
+            return Result.success(updated)
+        } else {
+            val updated = request.copy(
+                status = JoinRequestStatus.DECLINED.name,
+                updatedAt = System.currentTimeMillis()
+            )
+            dao.updateTeamJoinRequest(updated)
+
+            dao.insertNotification(
+                NotificationEntity(
+                    id = "not_${UUID.randomUUID().toString().take(8)}",
+                    recipientUserId = request.captainId,
+                    type = NotificationType.REJECTED.name,
+                    title = "Team Request Declined",
+                    body = "$playerHandle declined the invitation to join ${request.teamName}."
+                )
+            )
+            return Result.success(updated)
+        }
+    }
+
+    suspend fun cancelTeamJoinRequest(requestId: String, captainUser: UserEntity): Result<Unit> {
+        val request = dao.getTeamJoinRequestById(requestId)
+            ?: return Result.failure(IllegalStateException("Request not found."))
+        if (request.captainId != captainUser.id && captainUser.role != UserRole.ADMIN.name) {
+            return Result.failure(IllegalStateException("Only the requesting captain can cancel this invite."))
+        }
+        if (request.status == JoinRequestStatus.PENDING.name) {
+            dao.updateTeamJoinRequest(
+                request.copy(
+                    status = JoinRequestStatus.CANCELLED.name,
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+        }
         return Result.success(Unit)
     }
 
@@ -1073,6 +1234,17 @@ class CricketRepository(
     }
 
     suspend fun deleteTeam(teamId: String) {
+        val pendingOrLiveMatchIds = dao.getNonCompletedMatchIdsForTeam(teamId)
+        if (pendingOrLiveMatchIds.isNotEmpty()) {
+            dao.deleteBallEventsByMatchIds(pendingOrLiveMatchIds)
+            dao.deleteMatchStatsByMatchIds(pendingOrLiveMatchIds)
+            dao.deleteMessagesByChannels(pendingOrLiveMatchIds)
+            dao.deleteMatchesByIds(pendingOrLiveMatchIds)
+        }
+        dao.deleteTeamJoinRequestsByTeamId(teamId)
+        dao.deleteMessagesByChannel(teamId)
+        dao.deletePlayersByTeamId(teamId)
+        dao.clearTeamFromUsers(teamId)
         dao.deleteTeamById(teamId)
     }
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -25,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.ContentReportEntity
 import com.example.data.model.ReportStatus
+import com.example.data.model.TeamEntity
 import com.example.data.model.UserRole
 import com.example.ui.components.CricketFormatters
 import com.example.ui.components.EmptyStateCard
@@ -53,6 +56,7 @@ fun AdminPanelScreen(
     onOpenLiveMatch: (String) -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var pendingDeleteTeam by remember { mutableStateOf<TeamEntity?>(null) }
     val tabs = listOf("Reports", "Users", "Teams", "Matches")
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -181,7 +185,7 @@ fun AdminPanelScreen(
                                         Text(if (team.isSuspended) "Unsuspend" else "Suspend")
                                     }
                                     TextButton(
-                                        onClick = { onDeleteTeam(team.id) },
+                                        onClick = { pendingDeleteTeam = team },
                                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                                     ) {
                                         Text("Delete")
@@ -213,5 +217,34 @@ fun AdminPanelScreen(
                 }
             }
         }
+    }
+
+    pendingDeleteTeam?.let { teamToDelete ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteTeam = null },
+            title = { Text("Delete ${teamToDelete.name}?") },
+            text = {
+                Text("This will permanently remove the team, its squad roster, team chat, and pending fixtures.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteTeam(teamToDelete.id)
+                        pendingDeleteTeam = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text("Delete Team")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteTeam = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

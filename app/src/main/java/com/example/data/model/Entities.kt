@@ -209,3 +209,20 @@ data class ContentReportEntity(
     val status: String = ReportStatus.OPEN.name,
     val createdAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "team_join_requests")
+data class TeamJoinRequestEntity(
+    @PrimaryKey val id: String,
+    val teamId: String,
+    val teamName: String,
+    val teamLocation: String,
+    val teamCategory: String,
+    val captainId: String,
+    val captainUsername: String,
+    val playerUserId: String,
+    val playerUsername: String,
+    val status: String = JoinRequestStatus.PENDING.name,
+    val message: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)

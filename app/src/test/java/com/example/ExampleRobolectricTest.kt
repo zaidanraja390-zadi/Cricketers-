@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.PitchPulseDatabase
 import com.example.data.model.ExtraType
+import com.example.data.model.JoinRequestStatus
 import com.example.data.model.MatchFormat
 import com.example.data.model.MatchStatus
 import com.example.data.model.PlayerRole
@@ -134,5 +135,49 @@ class ExampleRobolectricTest {
         val undone = repo.undoLastBall(match.id).getOrThrow()
         assertEquals(6, undone.homeRuns)
         assertEquals(1, undone.homeLegalBalls)
+    }
+
+    @Test
+    fun `captain invites player and player joins only after accepting`() = runBlocking {
+        repo.ensureSeeded()
+        val cap = repo.register("Cap One", "cap@example.com", "cap_user", "secret12", UserRole.CAPTAIN).getOrThrow()
+        val team = repo.registerOrUpdateTeam(
+            existingTeamId = null,
+            name = "Apex XI",
+            location = "North Ground",
+            category = TeamCategory.T20,
+            captain = cap,
+            captainPhone = "555-1234",
+            description = "Test team",
+            logoColorHex = 0xFF0D4A2E,
+            logoUri = null
+        ).getOrThrow()
+
+        val playerUser = repo.register("Player One", "p1@example.com", "rohit_45", "secret12", UserRole.PLAYER).getOrThrow()
+        assertEquals(null, playerUser.teamId)
+
+        val sentReq = repo.sendTeamJoinRequest(team, cap, playerUser.id, "Come open batting!").getOrThrow()
+        assertEquals(JoinRequestStatus.PENDING.name, sentReq.status)
+        // Player must NOT be in the team until accepting
+        assertEquals(null, db.dao().getUserById(playerUser.id)?.teamId)
+
+        // Declining leaves player unlinked
+        val declined = repo.respondToTeamJoinRequest(sentReq.id, playerUser, accept = false).getOrThrow()
+        assertEquals(JoinRequestStatus.DECLINED.name, declined.status)
+        assertEquals(null, db.dao().getUserById(playerUser.id)?.teamId)
+
+        // Resend and accept -> joins squad
+        val req2 = repo.sendTeamJoinRequest(team, cap, playerUser.id, "Second invite").getOrThrow()
+        val accepted = repo.respondToTeamJoinRequest(req2.id, playerUser, accept = true).getOrThrow()
+        assertEquals(JoinRequestStatus.ACCEPTED.name, accepted.status)
+        val updatedPlayer = db.dao().getUserById(playerUser.id)!!
+        assertEquals(team.id, updatedPlayer.teamId)
+        assertTrue(db.dao().getPlayersByTeamOnce(team.id).any { it.userId == playerUser.id })
+
+        // Deleting team unlinks members
+        repo.deleteTeam(team.id)
+        assertEquals(null, db.dao().getUserById(playerUser.id)?.teamId)
+        assertEquals(null, db.dao().getUserById(cap.id)?.teamId)
+        assertTrue(db.dao().getPlayersByTeamOnce(team.id).isEmpty())
     }
 }

@@ -76,8 +76,6 @@ fun AuthScreen(
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var selectedRole by remember { mutableStateOf(UserRole.CAPTAIN) }
-    var selectedTeamId by remember(teams) { mutableStateOf(teams.firstOrNull()?.id) }
-    var teamDropdownExpanded by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -231,36 +229,18 @@ fun AuthScreen(
                             }
                         }
 
-                        if (selectedRole == UserRole.PLAYER && teams.isNotEmpty()) {
-                            val selectedTeamName = teams.firstOrNull { it.id == selectedTeamId }?.name ?: "Select Team"
-                            ExposedDropdownMenuBox(
-                                expanded = teamDropdownExpanded,
-                                onExpandedChange = { teamDropdownExpanded = !teamDropdownExpanded }
+                        if (selectedRole == UserRole.PLAYER) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedTextField(
-                                    value = selectedTeamName,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Join Existing Team") },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = teamDropdownExpanded) },
-                                    modifier = Modifier
-                                        .menuAnchor()
-                                        .fillMaxWidth()
+                                Text(
+                                    text = "You will appear in the Players directory so team captains can send you a join request.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(10.dp)
                                 )
-                                ExposedDropdownMenu(
-                                    expanded = teamDropdownExpanded,
-                                    onDismissRequest = { teamDropdownExpanded = false }
-                                ) {
-                                    teams.forEach { team ->
-                                        DropdownMenuItem(
-                                            text = { Text("${team.name} (${team.location})") },
-                                            onClick = {
-                                                selectedTeamId = team.id
-                                                teamDropdownExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -291,7 +271,7 @@ fun AuthScreen(
                                     username,
                                     password,
                                     selectedRole,
-                                    if (selectedRole == UserRole.PLAYER) selectedTeamId else null
+                                    null
                                 )
                             }
                         },

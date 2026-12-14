@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,14 +16,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -34,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.ChatType
@@ -50,12 +56,15 @@ fun CaptainDashboardScreen(
     uiState: AppUiState,
     onToggleScorer: (String) -> Unit,
     onPostAnnouncement: (String, String) -> Unit,
+    onDeleteTeam: (String) -> Unit,
     onOpenMyTeam: () -> Unit,
     onOpenMatches: () -> Unit,
-    onOpenTeamChat: (String) -> Unit
+    onOpenTeamChat: (String) -> Unit,
+    onOpenPlayers: () -> Unit
 ) {
     val team = uiState.myTeam
     var showAnnouncementDialog by remember { mutableStateOf(false) }
+    var showDeleteTeamDialog by remember { mutableStateOf(false) }
 
     if (team == null) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center) {
@@ -119,6 +128,30 @@ fun CaptainDashboardScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Announce")
                         }
+                    }
+
+                    FilledTonalButton(
+                        onClick = onOpenPlayers,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("captain_recruit_players_button")
+                    ) {
+                        Icon(Icons.Default.GroupAdd, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Recruit Registered Players")
+                    }
+
+                    OutlinedButton(
+                        onClick = { showDeleteTeamDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("captain_delete_team_button"),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Delete Team")
                     }
                 }
             }
@@ -188,6 +221,46 @@ fun CaptainDashboardScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAnnouncementDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showDeleteTeamDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteTeamDialog = false },
+            icon = {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Delete ${team.name}?") },
+            text = {
+                Text("This will permanently remove your team, squad roster, team chat, and pending fixtures. This action cannot be undone.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteTeamDialog = false
+                        onDeleteTeam(team.id)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier.testTag("captain_confirm_delete_team_button")
+                ) {
+                    Text("Delete Team")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteTeamDialog = false },
+                    modifier = Modifier.testTag("captain_cancel_delete_team_button")
+                ) {
+                    Text("Cancel")
+                }
             }
         )
     }

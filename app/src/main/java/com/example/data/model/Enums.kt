@@ -75,6 +75,7 @@ enum class NotificationType(val label: String) {
     TOSS("Toss Update"),
     LIVE_UPDATE("Live Score"),
     MESSAGE("New Message"),
+    TEAM_INVITE("Team Join Request"),
     MODERATION("Moderation")
 }
 
@@ -82,4 +83,11 @@ enum class ReportStatus(val label: String) {
     OPEN("Open"),
     RESOLVED("Resolved"),
     DISMISSED("Dismissed")
+}
+
+enum class JoinRequestStatus(val label: String) {
+    PENDING("Pending"),
+    ACCEPTED("Accepted"),
+    DECLINED("Declined"),
+    CANCELLED("Cancelled")
 }

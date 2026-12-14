@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -68,6 +69,7 @@ fun HomeScreen(
     onOpenLiveScores: () -> Unit,
     onOpenMyTeam: () -> Unit,
     onOpenFindTeams: () -> Unit,
+    onOpenPlayers: () -> Unit,
     onOpenMatches: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenCaptainDashboard: () -> Unit,
@@ -167,6 +169,44 @@ fun HomeScreen(
                                 ?: "Create or join a cricket squad to start scheduling",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.85f)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (uiState.myPendingJoinRequests.isNotEmpty()) {
+            item {
+                Card(
+                    onClick = onOpenPlayers,
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    modifier = Modifier.testTag("home_pending_join_requests_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Team Join Request (${uiState.myPendingJoinRequests.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "Tap to accept or decline your team invitation.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = "View requests",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
@@ -277,6 +317,16 @@ fun HomeScreen(
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         onClick = onOpenMyTeam,
                         testTag = "quick_my_team"
+                    )
+                }
+                item {
+                    QuickHubCard(
+                        title = "Players",
+                        subtitle = "${uiState.registeredPlayerUsers.size} registered",
+                        icon = Icons.Default.PersonSearch,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                        onClick = onOpenPlayers,
+                        testTag = "quick_players"
                     )
                 }
                 item {
