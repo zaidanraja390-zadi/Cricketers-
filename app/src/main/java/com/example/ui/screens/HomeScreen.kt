@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -70,6 +71,7 @@ fun HomeScreen(
     onOpenMyTeam: () -> Unit,
     onOpenFindTeams: () -> Unit,
     onOpenPlayers: () -> Unit,
+    onOpenAiCoach: () -> Unit,
     onOpenMatches: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenCaptainDashboard: () -> Unit,
@@ -327,6 +329,16 @@ fun HomeScreen(
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
                         onClick = onOpenPlayers,
                         testTag = "quick_players"
+                    )
+                }
+                item {
+                    QuickHubCard(
+                        title = "AI Coach",
+                        subtitle = "Tactics & Strategy",
+                        icon = Icons.Default.AutoAwesome,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        onClick = onOpenAiCoach,
+                        testTag = "quick_ai_coach"
                     )
                 }
                 item {

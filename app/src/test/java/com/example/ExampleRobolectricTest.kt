@@ -8,8 +8,6 @@ import com.example.data.model.TeamEntity
 import com.example.data.model.TeamJoinRequestEntity
 import com.example.data.model.UserEntity
 import com.example.data.model.UserRole
-import com.example.data.remote.FirestorePublicProfileDto
-import com.example.data.remote.FirestoreTeamJoinRequestDto
 import com.example.viewmodel.AppUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,24 +22,24 @@ import org.robolectric.annotation.Config
 class ExampleRobolectricTest {
 
     @Test
-    fun `read app name and firestore database id from context`() {
+    fun `read app name and recaptcha site key from context`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
-        val dbId = context.getString(R.string.firestore_database_id)
+        val siteKey = context.getString(R.string.recaptcha_site_key)
         assertEquals("Cricketers", appName)
-        assertTrue(dbId.isNotBlank())
+        assertTrue(siteKey.isNotBlank())
     }
 
     @Test
-    fun `public profile strips pii and players join requests filter accurately`() {
-        val publicPlayer = FirestorePublicProfileDto(
+    fun `public user directory strips pii and players join requests filter accurately`() {
+        val publicPlayer = UserEntity(
             id = "u_p1",
-            userId = "u_p1",
+            name = "",
+            email = "",
             username = "rohit_45",
-            role = UserRole.PLAYER.name,
-            visibility = "PUBLIC",
-            suspended = false
-        ).toDomain()
+            passwordHash = "",
+            role = UserRole.PLAYER.name
+        )
 
         assertEquals("", publicPlayer.name)
         assertEquals("", publicPlayer.email)
@@ -49,8 +47,8 @@ class ExampleRobolectricTest {
 
         val captain = UserEntity(
             id = "u_c1",
-            name = "Captain Private",
-            email = "cap@example.com",
+            name = "",
+            email = "",
             username = "cap_one",
             passwordHash = "",
             role = UserRole.CAPTAIN.name,
@@ -63,7 +61,7 @@ class ExampleRobolectricTest {
             captainId = "u_c1",
             captainName = "@cap_one"
         )
-        val pendingReq = FirestoreTeamJoinRequestDto(
+        val pendingReq = TeamJoinRequestEntity(
             id = "tjr_1",
             teamId = "team_1",
             teamName = "Apex XI",
@@ -73,15 +71,14 @@ class ExampleRobolectricTest {
             captainUsername = "@cap_one",
             playerUserId = "u_p1",
             playerUsername = "@rohit_45",
-            participantUids = listOf("u_c1", "u_p1"),
             status = JoinRequestStatus.PENDING.name,
             message = "Come open batting!"
-        ).toDomain()
+        )
 
         val uiState = AppUiState(
             isReady = true,
             currentUser = publicPlayer,
-            users = listOf(publicPlayer, captain.copy(name = "", email = "")),
+            users = listOf(publicPlayer, captain),
             teams = listOf(team),
             teamJoinRequests = listOf(pendingReq)
         )

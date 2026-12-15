@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
@@ -78,9 +79,10 @@ import com.example.ui.components.AppLaunchSplash
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.LivePulseBadge
 import com.example.ui.screens.AdminPanelScreen
+import com.example.ui.screens.AiCoachScreen
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CaptainDashboardScreen
 import com.example.ui.screens.ChatScreen
-import com.example.ui.screens.CompleteProfileScreen
 import com.example.ui.screens.FindTeamsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LiveMatchScreen
@@ -91,8 +93,8 @@ import com.example.ui.screens.NotificationsScreen
 import com.example.ui.screens.PlayersScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.StatsScreen
+import com.example.viewmodel.AiCoachViewModel
 import com.example.viewmodel.MainViewModel
-import com.google.firebase.auth.FirebaseUser
 
 private data class TopNavItem(
     val route: String,
@@ -112,13 +114,11 @@ private val primaryNavItems = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PitchPulseApp(
-    firebaseUser: FirebaseUser,
     viewModel: MainViewModel,
-    onSignOut: () -> Unit
+    coachViewModel: AiCoachViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val authError by viewModel.authError.collectAsStateWithLifecycle()
-    val isSavingProfile by viewModel.isSavingProfile.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showLaunchSplash by rememberSaveable { mutableStateOf(true) }
@@ -126,14 +126,6 @@ fun PitchPulseApp(
     LaunchedEffect(Unit) {
         viewModel.toastEvents.collect { msg ->
             snackbarHostState.showSnackbar(msg)
-        }
-    }
-
-    LaunchedEffect(uiState.errorMessage) {
-        val err = uiState.errorMessage
-        if (!err.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(err)
-            viewModel.clearStreamError()
         }
     }
 
@@ -145,17 +137,14 @@ fun PitchPulseApp(
                     (fadeIn(tween(300)) + scaleIn(initialScale = 0.97f, animationSpec = tween(300)))
                         .togetherWith(fadeOut(tween(220)))
                 },
-                label = "profile_gate_transition"
-            ) { needsProfileSetup ->
-                if (needsProfileSetup) {
-                    CompleteProfileScreen(
-                        initialName = firebaseUser.displayName.orEmpty(),
-                        initialEmail = firebaseUser.email.orEmpty(),
-                        isSaving = isSavingProfile,
+                label = "auth_gate_transition"
+            ) { isLoggedOut ->
+                if (isLoggedOut) {
+                    AuthScreen(
                         authError = authError,
-                        onSaveProfile = viewModel::completeProfile,
-                        onClearError = viewModel::clearAuthError,
-                        onSignOut = onSignOut
+                        onLogin = viewModel::login,
+                        onRegister = viewModel::register,
+                        onClearError = viewModel::clearAuthError
                     )
                 } else if (uiState.currentUser?.isSuspended == true) {
                     Box(
@@ -172,7 +161,7 @@ fun PitchPulseApp(
                                 title = "Account Suspended",
                                 subtitle = "This account has been suspended by an administrator."
                             )
-                            Button(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
+                            Button(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth()) {
                                 Text("Sign Out")
                             }
                         }
@@ -191,6 +180,7 @@ fun PitchPulseApp(
                         currentRoute == "my_team" -> "My Team"
                         currentRoute == "find_teams" -> "Find Teams"
                         currentRoute == "players" -> "Players"
+                        currentRoute == "ai_coach" -> "AI Cricket Coach"
                         currentRoute.startsWith("matches") -> "Matches & Schedule"
                         currentRoute == "live_scores" -> "Live Scores"
                         currentRoute.startsWith("live_match") -> "Match Center"
@@ -336,6 +326,12 @@ fun PitchPulseApp(
                                             label = { Text("Players") }
                                         )
                                         NavigationRailItem(
+                                            selected = currentRoute == "ai_coach",
+                                            onClick = { navController.navigate("ai_coach") },
+                                            icon = { Icon(Icons.Default.AutoAwesome, contentDescription = "AI Coach") },
+                                            label = { Text("AI Coach") }
+                                        )
+                                        NavigationRailItem(
                                             selected = currentRoute == "live_scores",
                                             onClick = { navController.navigate("live_scores") },
                                             icon = { Icon(Icons.Default.SportsCricket, contentDescription = "Live Scores") },
@@ -375,6 +371,7 @@ fun PitchPulseApp(
                                             onOpenMyTeam = { navigateTopLevel("my_team") },
                                             onOpenFindTeams = { navigateTopLevel("find_teams") },
                                             onOpenPlayers = { navController.navigate("players") },
+                                            onOpenAiCoach = { navController.navigate("ai_coach") },
                                             onOpenMatches = { navigateTopLevel("matches?tab=0") },
                                             onOpenStats = { navController.navigate("stats") },
                                             onOpenCaptainDashboard = { navController.navigate("captain_dashboard") },
@@ -411,6 +408,13 @@ fun PitchPulseApp(
                                             onSendJoinRequest = viewModel::sendTeamJoinRequest,
                                             onRespondToJoinRequest = viewModel::respondToTeamJoinRequest,
                                             onCancelJoinRequest = viewModel::cancelTeamJoinRequest
+                                        )
+                                    }
+
+                                    composable("ai_coach") {
+                                        AiCoachScreen(
+                                            appUiState = uiState,
+                                            coachViewModel = coachViewModel
                                         )
                                     }
 
@@ -528,9 +532,13 @@ fun PitchPulseApp(
                                             uiState = uiState,
                                             onOpenCaptainDashboard = { navController.navigate("captain_dashboard") },
                                             onOpenAdminPanel = { navController.navigate("admin_panel") },
+                                            onOpenAiCoach = { navController.navigate("ai_coach") },
                                             onOpenStats = { navController.navigate("stats") },
                                             onOpenNotifications = { navController.navigate("notifications") },
-                                            onSignOut = onSignOut
+                                            onSignOut = {
+                                                coachViewModel.clearSession()
+                                                viewModel.logout()
+                                            }
                                         )
                                     }
                                 }

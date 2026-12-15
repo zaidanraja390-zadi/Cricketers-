@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Leaderboard
@@ -54,6 +55,7 @@ fun ProfileScreen(
     uiState: AppUiState,
     onOpenCaptainDashboard: () -> Unit,
     onOpenAdminPanel: () -> Unit,
+    onOpenAiCoach: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenNotifications: () -> Unit,
     onSignOut: () -> Unit
@@ -134,6 +136,16 @@ fun ProfileScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Open Admin Panel")
                     }
+                }
+                FilledTonalButton(
+                    onClick = onOpenAiCoach,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_ai_coach_button")
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("AI Cricket Coach & Strategy")
                 }
                 FilledTonalButton(onClick = onOpenStats, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Leaderboard, contentDescription = null)
