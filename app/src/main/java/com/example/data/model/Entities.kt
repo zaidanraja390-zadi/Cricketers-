@@ -1,11 +1,7 @@
 package com.example.data.model
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-
-@Entity(tableName = "users")
 data class UserEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val name: String,
     val email: String,
     val username: String,
@@ -22,9 +18,8 @@ data class UserEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "teams")
 data class TeamEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val name: String,
     val location: String,
     val category: String = TeamCategory.T20.name,
@@ -43,9 +38,8 @@ data class TeamEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "players")
 data class PlayerEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val teamId: String,
     val userId: String? = null,
     val name: String,
@@ -85,9 +79,8 @@ data class PlayerEntity(
         get() = "${oversBowledBalls / 6}.${oversBowledBalls % 6}"
 }
 
-@Entity(tableName = "matches")
 data class MatchEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val homeTeamId: String,
     val awayTeamId: String,
     val homeTeamName: String,
@@ -122,9 +115,8 @@ data class MatchEntity(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "ball_events")
 data class BallEventEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val matchId: String,
     val inningsNumber: Int,
     val overNumber: Int,
@@ -149,9 +141,8 @@ data class BallEventEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "player_match_stats")
 data class PlayerMatchStatEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val matchId: String,
     val playerId: String,
     val teamId: String,
@@ -170,9 +161,8 @@ data class PlayerMatchStatEntity(
     val opponentName: String = ""
 )
 
-@Entity(tableName = "chat_messages")
 data class ChatMessageEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val channelId: String,
     val chatType: String = ChatType.TEAM.name,
     val senderId: String,
@@ -186,9 +176,8 @@ data class ChatMessageEntity(
     val timestamp: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "notifications")
 data class NotificationEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val recipientUserId: String, // "ALL" or specific userId
     val type: String = NotificationType.INVITE.name,
     val title: String,
@@ -199,9 +188,8 @@ data class NotificationEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "content_reports")
 data class ContentReportEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val reporterUserId: String,
     val reporterName: String,
     val targetMessageId: String,
@@ -214,9 +202,8 @@ data class ContentReportEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "team_join_requests")
 data class TeamJoinRequestEntity(
-    @PrimaryKey val id: String,
+    val id: String,
     val teamId: String,
     val teamName: String,
     val teamLocation: String,

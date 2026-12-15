@@ -130,20 +130,19 @@ fun PlayerAvatar(
             .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
+        Text(
+            text = "#${player.jerseyNumber}",
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            fontFamily = MonoFontFamily,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelLarge
+        )
         if (!player.photoUri.isNullOrBlank()) {
             AsyncImage(
                 model = player.photoUri,
                 contentDescription = "${player.name} photo",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
-            )
-        } else {
-            Text(
-                text = "#${player.jerseyNumber}",
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                fontFamily = MonoFontFamily,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.labelLarge
             )
         }
     }
@@ -167,19 +166,18 @@ fun UserAvatar(
             .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
+        Text(
+            text = initial,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium
+        )
         if (!avatarUri.isNullOrBlank()) {
             AsyncImage(
                 model = avatarUri,
                 contentDescription = "$label profile photo",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
-            )
-        } else {
-            Text(
-                text = initial,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium
             )
         }
     }

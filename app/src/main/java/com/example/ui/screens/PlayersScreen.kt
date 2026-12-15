@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PersonSearch
@@ -32,9 +33,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,7 +74,8 @@ fun PlayersScreen(
     onSendJoinRequest: (String, String, () -> Unit) -> Unit,
     onRespondToJoinRequest: (String, Boolean) -> Unit,
     onCancelJoinRequest: (String) -> Unit,
-    onOpenMyTeam: () -> Unit = {}
+    onOpenMyTeam: () -> Unit = {},
+    onDismissError: () -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(PlayerAvailabilityFilter.ALL) }
@@ -109,6 +113,14 @@ fun PlayersScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        if (uiState.isLoading) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("players_loading_indicator")
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -167,6 +179,39 @@ fun PlayersScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (!uiState.errorMessage.isNullOrBlank()) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("players_error_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ErrorOutline,
+                                contentDescription = "Error",
+                                tint = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Text(
+                                text = uiState.errorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = onDismissError) {
+                                Text("Dismiss")
+                            }
+                        }
+                    }
+                }
+            }
+
             if (isCaptainWithoutTeam) {
                 item {
                     Card(
@@ -243,7 +288,14 @@ fun PlayersScreen(
                 }
             }
 
-            if (filteredPlayers.isEmpty()) {
+            if (uiState.isLoading && filteredPlayers.isEmpty()) {
+                item {
+                    EmptyStateCard(
+                        title = "Loading Players Directory...",
+                        subtitle = "Fetching all registered players from the cloud database."
+                    )
+                }
+            } else if (filteredPlayers.isEmpty()) {
                 item {
                     EmptyStateCard(
                         title = if (uiState.registeredPlayerUsers.isEmpty()) {
@@ -252,7 +304,7 @@ fun PlayersScreen(
                             "No Players Matched"
                         },
                         subtitle = if (uiState.registeredPlayerUsers.isEmpty()) {
-                            "Users who register with the Player role appear here so captains can invite them."
+                            "Users who register with the Player role appear here in real time so captains on any device can invite them."
                         } else {
                             "Try searching another name, @username, location, or switching filters."
                         }
