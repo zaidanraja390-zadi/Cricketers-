@@ -30,7 +30,7 @@ import com.example.data.model.UserEntity
         ContentReportEntity::class,
         TeamJoinRequestEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class PitchPulseDatabase : RoomDatabase() {
@@ -72,6 +72,15 @@ abstract class PitchPulseDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN location TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE users ADD COLUMN playerRole TEXT NOT NULL DEFAULT 'ALL_ROUNDER'")
+                db.execSQL("ALTER TABLE users ADD COLUMN battingStyle TEXT NOT NULL DEFAULT 'Right-hand bat'")
+                db.execSQL("ALTER TABLE users ADD COLUMN bowlingStyle TEXT NOT NULL DEFAULT 'Right-arm medium'")
+            }
+        }
+
         fun getInstance(context: Context): PitchPulseDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -79,7 +88,7 @@ abstract class PitchPulseDatabase : RoomDatabase() {
                     PitchPulseDatabase::class.java,
                     "pitchpulse_cricket.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

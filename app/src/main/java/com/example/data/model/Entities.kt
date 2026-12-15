@@ -14,6 +14,10 @@ data class UserEntity(
     val teamId: String? = null,
     val playerId: String? = null,
     val avatarUri: String? = null,
+    val location: String = "",
+    val playerRole: String = PlayerRole.ALL_ROUNDER.name,
+    val battingStyle: String = "Right-hand bat",
+    val bowlingStyle: String = "Right-arm medium",
     val isSuspended: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
 )

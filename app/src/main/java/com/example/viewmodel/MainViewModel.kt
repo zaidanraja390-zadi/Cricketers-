@@ -173,12 +173,62 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         }
     }
 
-    fun register(name: String, email: String, username: String, password: String, role: UserRole) {
+    fun register(
+        name: String,
+        email: String,
+        username: String,
+        password: String,
+        role: UserRole,
+        location: String = "",
+        playerRole: PlayerRole = PlayerRole.ALL_ROUNDER,
+        battingStyle: String = "Right-hand bat",
+        bowlingStyle: String = "Right-arm medium",
+        avatarUri: String? = null
+    ) {
         viewModelScope.launch {
             _authError.value = null
-            repository.register(name, email, username, password, role)
+            repository.register(
+                name = name,
+                email = email,
+                username = username,
+                password = password,
+                role = role,
+                location = location,
+                playerRole = playerRole,
+                battingStyle = battingStyle,
+                bowlingStyle = bowlingStyle,
+                avatarUri = avatarUri
+            )
                 .onSuccess { _toastEvents.tryEmit("Welcome to Cricketers, @${it.username}!") }
                 .onFailure { _authError.value = it.localizedMessage ?: "Registration failed." }
+        }
+    }
+
+    fun updateProfile(
+        name: String,
+        location: String,
+        playerRole: PlayerRole,
+        battingStyle: String,
+        bowlingStyle: String,
+        avatarUri: String?,
+        onSuccess: () -> Unit = {}
+    ) {
+        val user = uiState.value.currentUser ?: return
+        viewModelScope.launch {
+            repository.updateUserProfile(
+                userId = user.id,
+                name = name,
+                location = location,
+                playerRole = playerRole,
+                battingStyle = battingStyle,
+                bowlingStyle = bowlingStyle,
+                avatarUri = avatarUri
+            )
+                .onSuccess {
+                    _toastEvents.tryEmit("Profile updated.")
+                    onSuccess()
+                }
+                .onFailure { _toastEvents.tryEmit(it.localizedMessage ?: "Could not update profile.") }
         }
     }
 

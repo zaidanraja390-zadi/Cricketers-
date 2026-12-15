@@ -150,6 +150,57 @@ fun PlayerAvatar(
 }
 
 @Composable
+fun UserAvatar(
+    name: String,
+    username: String,
+    avatarUri: String?,
+    size: Dp = 48.dp,
+    modifier: Modifier = Modifier
+) {
+    val label = name.trim().ifBlank { username.removePrefix("@") }.ifBlank { "P" }
+    val initial = label.first().uppercaseChar().toString()
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!avatarUri.isNullOrBlank()) {
+            AsyncImage(
+                model = avatarUri,
+                contentDescription = "$label profile photo",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Text(
+                text = initial,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+    }
+}
+
+fun persistPickedImage(context: android.content.Context, uri: android.net.Uri): String {
+    return try {
+        val dir = java.io.File(context.filesDir, "avatars").apply { mkdirs() }
+        val file = java.io.File(dir, "avatar_${System.currentTimeMillis()}.jpg")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            file.outputStream().use { output ->
+                input.copyTo(output)
+            }
+        }
+        if (file.exists() && file.length() > 0L) file.toURI().toString() else uri.toString()
+    } catch (_: Exception) {
+        uri.toString()
+    }
+}
+
+@Composable
 fun LivePulseBadge(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "live_pulse")
     val alpha by transition.animateFloat(

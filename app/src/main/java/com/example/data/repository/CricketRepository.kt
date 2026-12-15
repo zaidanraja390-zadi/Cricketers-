@@ -51,8 +51,8 @@ class CricketRepository(
         if (uid == null) flowOf(null) else dao.observeUserById(uid)
     }
 
-    // Privacy isolation: only the signed-in user sees their own full name and email.
-    // All other users are exposed with their public @username only.
+    // Privacy isolation: email and passwordHash are never exposed to other users,
+    // while public cricket player profile fields (name, @username, avatar, role, styles, location) are visible.
     val allUsers: Flow<List<UserEntity>> = combine(
         dao.observeAllUsers(),
         sessionManager.currentUserId
@@ -62,12 +62,11 @@ class CricketRepository(
                 user.copy(passwordHash = "")
             } else {
                 user.copy(
-                    name = "",
                     email = "",
                     passwordHash = ""
                 )
             }
-        }.sortedBy { it.username.lowercase() }
+        }.sortedBy { (it.name.ifBlank { it.username }).lowercase() }
     }
 
     val allTeams: Flow<List<TeamEntity>> = dao.observeAllTeams()
@@ -94,13 +93,18 @@ class CricketRepository(
 
     // --- Authentication ---
 
-    suspend fun login(username: String, password: String): Result<UserEntity> {
-        val cleanUsername = username.trim().removePrefix("@")
-        if (cleanUsername.isBlank()) {
-            return Result.failure(IllegalArgumentException("Enter your username."))
+    suspend fun login(identifier: String, password: String): Result<UserEntity> {
+        val raw = identifier.trim()
+        if (raw.isBlank()) {
+            return Result.failure(IllegalArgumentException("Enter your username or email."))
         }
-        val user = dao.getUserByUsername(cleanUsername)
-            ?: return Result.failure(IllegalArgumentException("No account found with username @$cleanUsername."))
+        val cleanHandle = raw.removePrefix("@")
+        val user = if (raw.contains("@") && !raw.startsWith("@")) {
+            dao.getUserByEmail(raw) ?: dao.getUserByUsername(cleanHandle)
+        } else {
+            dao.getUserByUsername(cleanHandle) ?: dao.getUserByEmail(raw)
+        } ?: return Result.failure(IllegalArgumentException("No account found for '$raw'."))
+
         if (user.passwordHash != PasswordHasher.hash(password)) {
             return Result.failure(IllegalArgumentException("Incorrect password."))
         }
@@ -116,7 +120,12 @@ class CricketRepository(
         email: String,
         username: String,
         password: String,
-        role: UserRole
+        role: UserRole,
+        location: String = "",
+        playerRole: PlayerRole = PlayerRole.ALL_ROUNDER,
+        battingStyle: String = "Right-hand bat",
+        bowlingStyle: String = "Right-arm medium",
+        avatarUri: String? = null
     ): Result<UserEntity> {
         val cleanName = name.trim()
         val cleanEmail = email.trim()
@@ -149,17 +158,69 @@ class CricketRepository(
             else -> UserRole.PLAYER
         }
 
+        val cleanLocation = location.trim().take(100)
+        val cleanBat = battingStyle.trim().ifBlank { "Right-hand bat" }.take(60)
+        val cleanBowl = bowlingStyle.trim().ifBlank { "Right-arm medium" }.take(60)
+
         val newUser = UserEntity(
             id = "usr_${UUID.randomUUID().toString().take(8)}",
             name = cleanName,
             email = cleanEmail,
             username = cleanUsername,
             passwordHash = PasswordHasher.hash(password),
-            role = resolvedRole.name
+            role = resolvedRole.name,
+            avatarUri = avatarUri?.takeIf { it.isNotBlank() },
+            location = cleanLocation,
+            playerRole = playerRole.name,
+            battingStyle = cleanBat,
+            bowlingStyle = cleanBowl
         )
         dao.insertUser(newUser)
         sessionManager.setLoggedInUser(newUser.id)
         return Result.success(newUser.copy(passwordHash = ""))
+    }
+
+    suspend fun updateUserProfile(
+        userId: String,
+        name: String,
+        location: String,
+        playerRole: PlayerRole,
+        battingStyle: String,
+        bowlingStyle: String,
+        avatarUri: String?
+    ): Result<UserEntity> {
+        val cleanName = name.trim()
+        if (cleanName.length !in 2..80) {
+            return Result.failure(IllegalArgumentException("Full name must be 2–80 characters."))
+        }
+        val existing = dao.getUserById(userId)
+            ?: return Result.failure(IllegalStateException("Account not found."))
+        val cleanBat = battingStyle.trim().ifBlank { "Right-hand bat" }.take(60)
+        val cleanBowl = bowlingStyle.trim().ifBlank { "Right-arm medium" }.take(60)
+        val updated = existing.copy(
+            name = cleanName,
+            location = location.trim().take(100),
+            playerRole = playerRole.name,
+            battingStyle = cleanBat,
+            bowlingStyle = cleanBowl,
+            avatarUri = avatarUri ?: existing.avatarUri
+        )
+        dao.updateUser(updated)
+
+        updated.playerId?.let { pid ->
+            dao.getPlayerById(pid)?.let { linkedPlayer ->
+                dao.updatePlayer(
+                    linkedPlayer.copy(
+                        name = cleanName,
+                        role = playerRole.name,
+                        battingStyle = cleanBat,
+                        bowlingStyle = cleanBowl,
+                        photoUri = updated.avatarUri ?: linkedPlayer.photoUri
+                    )
+                )
+            }
+        }
+        return Result.success(updated.copy(passwordHash = ""))
     }
 
     fun logout() {
@@ -238,9 +299,12 @@ class CricketRepository(
                 id = captainPlayerId,
                 teamId = newTeamId,
                 userId = captain.id,
-                name = captainHandle,
+                name = storedUser.name.ifBlank { captainHandle },
                 jerseyNumber = 1,
-                role = PlayerRole.ALL_ROUNDER.name,
+                role = storedUser.playerRole,
+                battingStyle = storedUser.battingStyle,
+                bowlingStyle = storedUser.bowlingStyle,
+                photoUri = storedUser.avatarUri,
                 isAuthorizedScorer = true
             )
             dao.insertPlayer(captainPlayer)
@@ -426,9 +490,12 @@ class CricketRepository(
                 id = "p_${UUID.randomUUID().toString().take(8)}",
                 teamId = team.id,
                 userId = storedUser.id,
-                name = playerHandle,
+                name = storedUser.name.ifBlank { playerHandle },
                 jerseyNumber = nextJersey.coerceIn(1, 999),
-                role = PlayerRole.ALL_ROUNDER.name
+                role = storedUser.playerRole,
+                battingStyle = storedUser.battingStyle,
+                bowlingStyle = storedUser.bowlingStyle,
+                photoUri = storedUser.avatarUri
             )
             dao.insertPlayer(newPlayer)
             dao.updateUser(storedUser.copy(teamId = team.id, playerId = newPlayer.id))

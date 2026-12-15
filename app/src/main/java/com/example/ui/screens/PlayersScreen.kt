@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -17,14 +15,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GroupAdd
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -44,16 +44,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.model.PlayerRole
 import com.example.data.model.TeamJoinRequestEntity
 import com.example.data.model.UserEntity
+import com.example.data.model.UserRole
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.PlayerRolePill
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TeamCrestAvatar
+import com.example.ui.components.UserAvatar
 import com.example.viewmodel.AppUiState
 
 private enum class PlayerAvailabilityFilter(val label: String) {
@@ -68,30 +70,41 @@ fun PlayersScreen(
     uiState: AppUiState,
     onSendJoinRequest: (String, String, () -> Unit) -> Unit,
     onRespondToJoinRequest: (String, Boolean) -> Unit,
-    onCancelJoinRequest: (String) -> Unit
+    onCancelJoinRequest: (String) -> Unit,
+    onOpenMyTeam: () -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(PlayerAvailabilityFilter.ALL) }
+    var roleFilter by remember { mutableStateOf<PlayerRole?>(null) }
     var invitingUser by remember { mutableStateOf<UserEntity?>(null) }
 
     val myTeam = uiState.myTeam
     val canInvite = myTeam != null && uiState.isCaptainOf(myTeam.id)
+    val isCaptainWithoutTeam = (uiState.currentRole == UserRole.CAPTAIN || uiState.currentRole == UserRole.ADMIN) && myTeam == null
     val myPendingRequests = uiState.myPendingJoinRequests
     val sentPendingByPlayerId = remember(uiState.myTeamPendingSentRequests) {
         uiState.myTeamPendingSentRequests.associateBy { it.playerUserId }
     }
 
-    val filteredPlayers = remember(uiState.registeredPlayerUsers, query, filter) {
+    val filteredPlayers = remember(uiState.registeredPlayerUsers, query, filter, roleFilter) {
         val cleanQuery = query.trim().removePrefix("@")
         uiState.registeredPlayerUsers.filter { user ->
             val handle = user.username.removePrefix("@")
-            val matchesSearch = cleanQuery.isBlank() || handle.contains(cleanQuery, ignoreCase = true)
-            val matchesFilter = when (filter) {
+            val resolvedRole = enumValues<PlayerRole>().firstOrNull { it.name == user.playerRole }
+            val matchesSearch = cleanQuery.isBlank() ||
+                handle.contains(cleanQuery, ignoreCase = true) ||
+                user.name.contains(cleanQuery, ignoreCase = true) ||
+                user.location.contains(cleanQuery, ignoreCase = true) ||
+                user.battingStyle.contains(cleanQuery, ignoreCase = true) ||
+                user.bowlingStyle.contains(cleanQuery, ignoreCase = true) ||
+                (resolvedRole?.label?.contains(cleanQuery, ignoreCase = true) == true)
+            val matchesAvailability = when (filter) {
                 PlayerAvailabilityFilter.ALL -> true
                 PlayerAvailabilityFilter.FREE_AGENTS -> user.teamId == null
                 PlayerAvailabilityFilter.IN_TEAM -> user.teamId != null
             }
-            matchesSearch && matchesFilter
+            val matchesRole = roleFilter == null || user.playerRole == roleFilter?.name
+            matchesSearch && matchesAvailability && matchesRole
         }
     }
 
@@ -100,12 +113,12 @@ fun PlayersScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search player by @username...") },
+                placeholder = { Text("Search name, @username, location, or style...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search players") },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
@@ -130,6 +143,23 @@ fun PlayersScreen(
                     )
                 }
             }
+
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = roleFilter == null,
+                    onClick = { roleFilter = null },
+                    label = { Text("All Roles") },
+                    modifier = Modifier.testTag("players_role_filter_all")
+                )
+                PlayerRole.entries.forEach { role ->
+                    FilterChip(
+                        selected = roleFilter == role,
+                        onClick = { roleFilter = if (roleFilter == role) null else role },
+                        label = { Text(role.label) },
+                        modifier = Modifier.testTag("players_role_filter_${role.name.lowercase()}")
+                    )
+                }
+            }
         }
 
         LazyColumn(
@@ -137,6 +167,38 @@ fun PlayersScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (isCaptainWithoutTeam) {
+                item {
+                    Card(
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Register Your Team to Recruit Players",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Create your club in My Team to send squad join requests to free-agent players.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Button(
+                                onClick = onOpenMyTeam,
+                                modifier = Modifier.testTag("players_create_team_cta")
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Register Team")
+                            }
+                        }
+                    }
+                }
+            }
+
             if (myPendingRequests.isNotEmpty()) {
                 item {
                     Text(
@@ -192,7 +254,7 @@ fun PlayersScreen(
                         subtitle = if (uiState.registeredPlayerUsers.isEmpty()) {
                             "Users who register with the Player role appear here so captains can invite them."
                         } else {
-                            "Try searching another @username or switching the filter."
+                            "Try searching another name, @username, location, or switching filters."
                         }
                     )
                 }
@@ -200,11 +262,16 @@ fun PlayersScreen(
                 items(filteredPlayers, key = { it.id }) { playerUser ->
                     val handle = playerUser.username.removePrefix("@").ifBlank { "player" }
                     val displayHandle = "@$handle"
+                    val displayName = playerUser.name.trim().ifBlank { displayHandle }
                     val team = playerUser.teamId?.let { tid -> uiState.teams.firstOrNull { it.id == tid } }
                     val linkedPlayer = playerUser.playerId?.let { pid -> uiState.players.firstOrNull { it.id == pid } }
                         ?: uiState.players.firstOrNull { it.userId == playerUser.id }
                     val pendingRequest = sentPendingByPlayerId[playerUser.id]
                     val isSelf = playerUser.id == uiState.currentUser?.id
+                    val avatarModel = linkedPlayer?.photoUri ?: playerUser.avatarUri
+                    val effectiveRole = linkedPlayer?.role ?: playerUser.playerRole
+                    val effectiveBat = linkedPlayer?.battingStyle ?: playerUser.battingStyle
+                    val effectiveBowl = linkedPlayer?.bowlingStyle ?: playerUser.bowlingStyle
 
                     Card(
                         shape = MaterialTheme.shapes.large,
@@ -220,71 +287,95 @@ fun PlayersScreen(
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Row(
+                                UserAvatar(
+                                    name = displayName,
+                                    username = playerUser.username,
+                                    avatarUri = avatarModel,
+                                    size = 52.dp
+                                )
+
+                                Column(
                                     modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(46.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primaryContainer),
-                                        contentAlignment = Alignment.Center
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
-                                            text = handle.first().uppercaseChar().toString(),
+                                            text = displayName,
                                             style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            fontWeight = FontWeight.Bold
                                         )
+                                        if (isSelf) {
+                                            StatusPill("YOU", MaterialTheme.colorScheme.secondary)
+                                        }
                                     }
-
-                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                text = displayHandle,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            if (isSelf) {
-                                                StatusPill("YOU", MaterialTheme.colorScheme.secondary)
-                                            }
+                                    Text(
+                                        text = displayHandle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (team != null) {
+                                            StatusPill(team.name, MaterialTheme.colorScheme.tertiary)
+                                        } else {
+                                            StatusPill("FREE AGENT", MaterialTheme.colorScheme.primary)
                                         }
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            if (team != null) {
-                                                StatusPill(team.name, MaterialTheme.colorScheme.tertiary)
-                                            } else {
-                                                StatusPill("FREE AGENT", MaterialTheme.colorScheme.primary)
-                                            }
-                                            if (linkedPlayer != null) {
-                                                PlayerRolePill(linkedPlayer.role)
-                                            }
-                                        }
+                                        PlayerRolePill(effectiveRole)
                                     }
                                 }
                             }
 
-                            if (linkedPlayer != null) {
-                                Text(
-                                    text = "${linkedPlayer.matchesPlayed} matches • ${linkedPlayer.totalRuns} runs • ${linkedPlayer.wickets} wkts",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                Text(
-                                    text = if (team == null) "Available for squad invitations." else "Active squad member.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (playerUser.location.isNotBlank()) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.LocationOn,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(14.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = playerUser.location,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.SportsCricket,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "$effectiveBat • $effectiveBowl",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (linkedPlayer != null) {
+                                    Text(
+                                        text = "${linkedPlayer.matchesPlayed} matches • ${linkedPlayer.totalRuns} runs • ${linkedPlayer.wickets} wkts",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
 
                             if (canInvite && !isSelf) {
@@ -318,7 +409,7 @@ fun PlayersScreen(
                                         ) {
                                             Icon(Icons.Default.GroupAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Send Team Request")
+                                            Text("Add to Team / Send Request")
                                         }
                                     }
                                 }
@@ -332,17 +423,18 @@ fun PlayersScreen(
 
     invitingUser?.let { target ->
         val targetHandle = "@${target.username.removePrefix("@")}"
+        val targetLabel = target.name.trim().ifBlank { targetHandle }
         val teamName = myTeam?.name ?: "our team"
         var inviteMessage by remember(target.id) { mutableStateOf("Join $teamName!") }
 
         AlertDialog(
             onDismissRequest = { invitingUser = null },
             icon = { Icon(Icons.Default.GroupAdd, contentDescription = null) },
-            title = { Text("Invite $targetHandle") },
+            title = { Text("Add $targetLabel to $teamName") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "$targetHandle will join $teamName only if they accept your request.",
+                        text = "$targetLabel ($targetHandle) will receive a notification and join $teamName once they accept.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     OutlinedTextField(
@@ -365,7 +457,7 @@ fun PlayersScreen(
                     },
                     modifier = Modifier.testTag("confirm_invite_player_button")
                 ) {
-                    Text("Send Request")
+                    Text("Send Team Request")
                 }
             },
             dismissButton = {

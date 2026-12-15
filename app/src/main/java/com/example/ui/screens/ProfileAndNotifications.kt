@@ -1,7 +1,12 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,23 +18,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,17 +52,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.NotificationType
+import com.example.data.model.PlayerRole
 import com.example.data.model.UserRole
 import com.example.ui.components.CricketFormatters
 import com.example.ui.components.EmptyStateCard
+import com.example.ui.components.PlayerRolePill
 import com.example.ui.components.StatusPill
-import com.example.ui.components.TeamCrestAvatar
+import com.example.ui.components.UserAvatar
+import com.example.ui.components.persistPickedImage
 import com.example.viewmodel.AppUiState
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
     uiState: AppUiState,
@@ -58,11 +76,13 @@ fun ProfileScreen(
     onOpenAiCoach: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onUpdateProfile: (String, String, PlayerRole, String, String, String?, () -> Unit) -> Unit = { _, _, _, _, _, _, _ -> },
     onSignOut: () -> Unit
 ) {
     val user = uiState.currentUser
     val myTeam = uiState.myTeam
     var showSignOutDialog by remember { mutableStateOf(false) }
+    var showEditDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -73,12 +93,18 @@ fun ProfileScreen(
             Card(shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TeamCrestAvatar(team = myTeam, size = 56.dp)
-                        Column {
-                            val handle = user?.username?.removePrefix("@").orEmpty()
-                            val displayHandle = if (handle.isNotBlank()) "@$handle" else "@user"
+                        val handle = user?.username?.removePrefix("@").orEmpty()
+                        val displayHandle = if (handle.isNotBlank()) "@$handle" else "@user"
+                        val displayName = user?.name?.takeIf { it.isNotBlank() } ?: displayHandle
+                        UserAvatar(
+                            name = displayName,
+                            username = user?.username.orEmpty(),
+                            avatarUri = user?.avatarUri,
+                            size = 62.dp
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = user?.name?.takeIf { it.isNotBlank() } ?: displayHandle,
+                                text = displayName,
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
@@ -95,22 +121,70 @@ fun ProfileScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            StatusPill(uiState.currentRole.label, MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                StatusPill(uiState.currentRole.label, MaterialTheme.colorScheme.primary)
+                                PlayerRolePill(user?.playerRole ?: PlayerRole.ALL_ROUNDER.name)
+                            }
                         }
                     }
 
+                    if (!user?.location.isNullOrBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.LocationOn,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(user?.location.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.SportsCricket,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${user?.battingStyle ?: "Right-hand bat"} • ${user?.bowlingStyle ?: "Right-arm medium"}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+
                     Text(
-                        text = myTeam?.let { "Club: ${it.name} (${it.location})" } ?: "No club linked yet",
-                        style = MaterialTheme.typography.bodyMedium
+                        text = myTeam?.let { "Club: ${it.name} (${it.location})" } ?: "Free agent — not on a team yet",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
                     )
 
-                    val publicHandle = user?.username?.removePrefix("@")?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "your username"
                     Text(
-                        text = "Private: Only you can see your full name and email. Other users only see $publicHandle.",
+                        text = "Private email stays visible only to you. Your public name, @username, photo, cricket role, styles, and location appear in the Players directory.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
+                    OutlinedButton(
+                        onClick = { showEditDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("edit_profile_button")
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Edit Player Profile")
+                    }
                 }
             }
         }
@@ -172,6 +246,118 @@ fun ProfileScreen(
                 Text("Sign Out")
             }
         }
+    }
+
+    if (showEditDialog && user != null) {
+        val context = LocalContext.current
+        var name by remember(user.id) { mutableStateOf(user.name) }
+        var location by remember(user.id) { mutableStateOf(user.location) }
+        var role by remember(user.id) {
+            mutableStateOf(enumValues<PlayerRole>().firstOrNull { it.name == user.playerRole } ?: PlayerRole.ALL_ROUNDER)
+        }
+        var batStyle by remember(user.id) { mutableStateOf(user.battingStyle) }
+        var bowlStyle by remember(user.id) { mutableStateOf(user.bowlingStyle) }
+        var avatarUri by remember(user.id) { mutableStateOf(user.avatarUri) }
+
+        val picker = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.PickVisualMedia()
+        ) { uri ->
+            if (uri != null) {
+                avatarUri = persistPickedImage(context, uri)
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = { showEditDialog = false },
+            title = { Text("Edit Player Profile") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        UserAvatar(
+                            name = name,
+                            username = user.username,
+                            avatarUri = avatarUri,
+                            size = 54.dp
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }
+                        ) {
+                            Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Change Photo")
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Full Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = location,
+                        onValueChange = { location = it },
+                        label = { Text("City / Location") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text("Playing Specialty", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PlayerRole.entries.forEach { option ->
+                            FilterChip(
+                                selected = role == option,
+                                onClick = { role = option },
+                                label = { Text(option.label) }
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = batStyle,
+                        onValueChange = { batStyle = it },
+                        label = { Text("Batting Style") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = bowlStyle,
+                        onValueChange = { bowlStyle = it },
+                        label = { Text("Bowling Style") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUpdateProfile(name, location, role, batStyle, bowlStyle, avatarUri) {
+                            showEditDialog = false
+                        }
+                    },
+                    modifier = Modifier.testTag("save_profile_button")
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (showSignOutDialog) {

@@ -407,7 +407,8 @@ fun PitchPulseApp(
                                             uiState = uiState,
                                             onSendJoinRequest = viewModel::sendTeamJoinRequest,
                                             onRespondToJoinRequest = viewModel::respondToTeamJoinRequest,
-                                            onCancelJoinRequest = viewModel::cancelTeamJoinRequest
+                                            onCancelJoinRequest = viewModel::cancelTeamJoinRequest,
+                                            onOpenMyTeam = { navigateTopLevel("my_team") }
                                         )
                                     }
 
@@ -535,6 +536,7 @@ fun PitchPulseApp(
                                             onOpenAiCoach = { navController.navigate("ai_coach") },
                                             onOpenStats = { navController.navigate("stats") },
                                             onOpenNotifications = { navController.navigate("notifications") },
+                                            onUpdateProfile = viewModel::updateProfile,
                                             onSignOut = {
                                                 coachViewModel.clearSession()
                                                 viewModel.logout()
