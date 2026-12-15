@@ -52,7 +52,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,7 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,9 +80,9 @@ import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.LivePulseBadge
 import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.AiCoachScreen
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CaptainDashboardScreen
 import com.example.ui.screens.ChatScreen
-import com.example.ui.screens.CompleteProfileScreen
 import com.example.ui.screens.FindTeamsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LiveMatchScreen
@@ -97,7 +95,6 @@ import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.StatsScreen
 import com.example.viewmodel.AiCoachViewModel
 import com.example.viewmodel.MainViewModel
-import com.google.firebase.auth.FirebaseUser
 
 private data class TopNavItem(
     val route: String,
@@ -114,27 +111,23 @@ private val primaryNavItems = listOf(
     TopNavItem("chat", "Chat", Icons.AutoMirrored.Filled.Chat, "nav_chat")
 )
 
-private enum class SignedInGateState {
-    SETUP_PROFILE,
+private enum class AppGateState {
+    AUTH,
     SUSPENDED,
-    ERROR_NO_USER,
     READY
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PitchPulseApp(
-    firebaseUser: FirebaseUser,
     viewModel: MainViewModel,
     coachViewModel: AiCoachViewModel
 ) {
-    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val authError by viewModel.authError.collectAsStateWithLifecycle()
-    val isSubmittingAuth by viewModel.isSubmittingAuth.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var showLaunchSplash by rememberSaveable(firebaseUser.uid) { mutableStateOf(true) }
+    var showLaunchSplash by rememberSaveable { mutableStateOf(true) }
 
     LaunchedEffect(viewModel) {
         viewModel.toastEvents.collect { msg ->
@@ -143,10 +136,9 @@ fun PitchPulseApp(
     }
 
     val gateState = when {
-        uiState.currentUser?.isSuspended == true -> SignedInGateState.SUSPENDED
-        uiState.needsProfileSetup -> SignedInGateState.SETUP_PROFILE
-        uiState.currentUser == null && uiState.errorMessage != null -> SignedInGateState.ERROR_NO_USER
-        else -> SignedInGateState.READY
+        uiState.currentUser == null -> AppGateState.AUTH
+        uiState.currentUser?.isSuspended == true -> AppGateState.SUSPENDED
+        else -> AppGateState.READY
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -157,36 +149,19 @@ fun PitchPulseApp(
                     (fadeIn(tween(260)) + scaleIn(initialScale = 0.97f, animationSpec = tween(260)))
                         .togetherWith(fadeOut(tween(200)))
                 },
-                label = "signed_in_gate_transition"
+                label = "app_gate_transition"
             ) { gate ->
                 when (gate) {
-                    SignedInGateState.SETUP_PROFILE -> {
-                        CompleteProfileScreen(
-                            firebaseUser = firebaseUser,
+                    AppGateState.AUTH -> {
+                        AuthScreen(
                             authError = authError,
-                            isSubmitting = isSubmittingAuth,
-                            onCompleteProfile = { name, username, role, location, playerRole, bat, bowl, avatar ->
-                                viewModel.completeProfile(
-                                    firebaseUser = firebaseUser,
-                                    name = name,
-                                    username = username,
-                                    role = role,
-                                    location = location,
-                                    playerRole = playerRole,
-                                    battingStyle = bat,
-                                    bowlingStyle = bowl,
-                                    avatarUri = avatar
-                                )
-                            },
-                            onClearError = viewModel::clearAuthError,
-                            onSwitchAccount = {
-                                coachViewModel.clearSession()
-                                viewModel.logout(context)
-                            }
+                            onLogin = viewModel::login,
+                            onRegister = viewModel::register,
+                            onClearError = viewModel::clearAuthError
                         )
                     }
 
-                    SignedInGateState.SUSPENDED -> {
+                    AppGateState.SUSPENDED -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -204,7 +179,7 @@ fun PitchPulseApp(
                                 Button(
                                     onClick = {
                                         coachViewModel.clearSession()
-                                        viewModel.logout(context)
+                                        viewModel.logout()
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -214,35 +189,7 @@ fun PitchPulseApp(
                         }
                     }
 
-                    SignedInGateState.ERROR_NO_USER -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                EmptyStateCard(
-                                    title = "Cloud Sync Issue",
-                                    subtitle = uiState.errorMessage ?: "Unable to connect to Cloud Firestore."
-                                )
-                                Button(
-                                    onClick = {
-                                        coachViewModel.clearSession()
-                                        viewModel.logout(context)
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Sign Out & Retry")
-                                }
-                            }
-                        }
-                    }
-
-                    SignedInGateState.READY -> {
+                    AppGateState.READY -> {
                         val navController = rememberNavController()
                         val backStackEntry by navController.currentBackStackEntryAsState()
                         val currentRoute = backStackEntry?.destination?.route ?: "home"
@@ -379,271 +326,246 @@ fun PitchPulseApp(
                                     }
                                 }
                             ) { innerPadding ->
-                                Column(
+                                Row(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(innerPadding)
                                 ) {
-                                    if (!uiState.errorMessage.isNullOrBlank()) {
-                                        Surface(
-                                            color = MaterialTheme.colorScheme.errorContainer,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Text(
-                                                    text = uiState.errorMessage.orEmpty(),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                                    modifier = Modifier.weight(1f)
+                                    if (useRail) {
+                                        NavigationRail {
+                                            primaryNavItems.forEach { item ->
+                                                val selected = currentRoute.startsWith(item.route.substringBefore("?"))
+                                                NavigationRailItem(
+                                                    selected = selected,
+                                                    onClick = { navigateTopLevel(item.route) },
+                                                    icon = { Icon(item.icon, contentDescription = item.label) },
+                                                    label = { Text(item.label) }
                                                 )
-                                                TextButton(onClick = viewModel::dismissError) {
-                                                    Text("Dismiss")
-                                                }
                                             }
+                                            NavigationRailItem(
+                                                selected = currentRoute == "players",
+                                                onClick = { navController.navigate("players") },
+                                                icon = { Icon(Icons.Default.PersonSearch, contentDescription = "Players") },
+                                                label = { Text("Players") }
+                                            )
+                                            NavigationRailItem(
+                                                selected = currentRoute == "ai_coach",
+                                                onClick = { navController.navigate("ai_coach") },
+                                                icon = { Icon(Icons.Default.AutoAwesome, contentDescription = "AI Coach") },
+                                                label = { Text("AI Coach") }
+                                            )
+                                            NavigationRailItem(
+                                                selected = currentRoute == "live_scores",
+                                                onClick = { navController.navigate("live_scores") },
+                                                icon = { Icon(Icons.Default.SportsCricket, contentDescription = "Live Scores") },
+                                                label = { Text("Live") }
+                                            )
+                                            NavigationRailItem(
+                                                selected = currentRoute == "profile",
+                                                onClick = { navController.navigate("profile") },
+                                                icon = { Icon(Icons.Default.AccountCircle, contentDescription = "Profile") },
+                                                label = { Text("Profile") }
+                                            )
                                         }
                                     }
 
-                                    Row(modifier = Modifier.weight(1f)) {
-                                        if (useRail) {
-                                            NavigationRail {
-                                                primaryNavItems.forEach { item ->
-                                                    val selected = currentRoute.startsWith(item.route.substringBefore("?"))
-                                                    NavigationRailItem(
-                                                        selected = selected,
-                                                        onClick = { navigateTopLevel(item.route) },
-                                                        icon = { Icon(item.icon, contentDescription = item.label) },
-                                                        label = { Text(item.label) }
-                                                    )
+                                    NavHost(
+                                        navController = navController,
+                                        startDestination = "home",
+                                        modifier = Modifier.weight(1f),
+                                        enterTransition = {
+                                            fadeIn(tween(220)) + slideInHorizontally(initialOffsetX = { it / 12 }, animationSpec = tween(220))
+                                        },
+                                        exitTransition = {
+                                            fadeOut(tween(180))
+                                        },
+                                        popEnterTransition = {
+                                            fadeIn(tween(220)) + slideInHorizontally(initialOffsetX = { -it / 12 }, animationSpec = tween(220))
+                                        },
+                                        popExitTransition = {
+                                            fadeOut(tween(180)) + slideOutHorizontally(targetOffsetX = { it / 12 }, animationSpec = tween(180))
+                                        }
+                                    ) {
+                                        composable("home") {
+                                            HomeScreen(
+                                                uiState = uiState,
+                                                onOpenLiveMatch = { matchId -> navController.navigate("live_match/$matchId") },
+                                                onOpenLiveScores = { navController.navigate("live_scores") },
+                                                onOpenMyTeam = { navigateTopLevel("my_team") },
+                                                onOpenFindTeams = { navigateTopLevel("find_teams") },
+                                                onOpenPlayers = { navController.navigate("players") },
+                                                onOpenAiCoach = { navController.navigate("ai_coach") },
+                                                onOpenMatches = { navigateTopLevel("matches?tab=0") },
+                                                onOpenStats = { navController.navigate("stats") },
+                                                onOpenCaptainDashboard = { navController.navigate("captain_dashboard") },
+                                                onOpenAdminPanel = { navController.navigate("admin_panel") },
+                                                onOpenNotifications = { navController.navigate("notifications") }
+                                            )
+                                        }
+
+                                        composable("my_team") {
+                                            MyTeamScreen(
+                                                uiState = uiState,
+                                                onSaveTeam = viewModel::saveTeam,
+                                                onDeleteTeam = viewModel::deleteTeam,
+                                                onSavePlayer = viewModel::savePlayer,
+                                                onRemovePlayer = viewModel::removePlayer,
+                                                onOpenTeamChat = { teamId -> navController.navigate("chat?channelId=$teamId") },
+                                                onOpenCaptainDashboard = { navController.navigate("captain_dashboard") },
+                                                onOpenPlayers = { navController.navigate("players") },
+                                                onRespondToJoinRequest = viewModel::respondToTeamJoinRequest
+                                            )
+                                        }
+
+                                        composable("find_teams") {
+                                            FindTeamsScreen(
+                                                uiState = uiState,
+                                                onSendMatchInvite = viewModel::sendMatchInvite,
+                                                onOpenPlayers = { navController.navigate("players") }
+                                            )
+                                        }
+
+                                        composable("players") {
+                                            PlayersScreen(
+                                                uiState = uiState,
+                                                onSendJoinRequest = viewModel::sendTeamJoinRequest,
+                                                onRespondToJoinRequest = viewModel::respondToTeamJoinRequest,
+                                                onCancelJoinRequest = viewModel::cancelTeamJoinRequest,
+                                                onOpenMyTeam = { navigateTopLevel("my_team") },
+                                                onDismissError = viewModel::dismissError
+                                            )
+                                        }
+
+                                        composable("ai_coach") {
+                                            AiCoachScreen(
+                                                appUiState = uiState,
+                                                coachViewModel = coachViewModel
+                                            )
+                                        }
+
+                                        composable(
+                                            route = "matches?tab={tab}",
+                                            arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })
+                                        ) { entry ->
+                                            val tab = entry.arguments?.getInt("tab") ?: 0
+                                            MatchesScreen(
+                                                uiState = uiState,
+                                                initialTab = tab,
+                                                onOpenLiveMatch = { matchId -> navController.navigate("live_match/$matchId") },
+                                                onOpenMatchChat = { matchId -> navController.navigate("chat?channelId=$matchId") },
+                                                onRespondInvite = viewModel::respondToInvite,
+                                                onRescheduleOrCancel = viewModel::rescheduleOrCancelMatch,
+                                                onRecordTossAndStart = viewModel::recordTossAndStart
+                                            )
+                                        }
+
+                                        composable("live_scores") {
+                                            LazyColumn(
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentPadding = PaddingValues(16.dp),
+                                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                if (uiState.liveMatches.isEmpty()) {
+                                                    item {
+                                                        EmptyStateCard(
+                                                            title = "No Live Matches Right Now",
+                                                            subtitle = "Start a Digital Toss on any accepted fixture in Matches to begin live scoring."
+                                                        )
+                                                    }
+                                                } else {
+                                                    items(uiState.liveMatches, key = { it.id }) { match ->
+                                                        LiveScoreSpotlightCard(
+                                                            match = match,
+                                                            teams = uiState.teams,
+                                                            onClick = { navController.navigate("live_match/${match.id}") }
+                                                        )
+                                                    }
                                                 }
-                                                NavigationRailItem(
-                                                    selected = currentRoute == "players",
-                                                    onClick = { navController.navigate("players") },
-                                                    icon = { Icon(Icons.Default.PersonSearch, contentDescription = "Players") },
-                                                    label = { Text("Players") }
-                                                )
-                                                NavigationRailItem(
-                                                    selected = currentRoute == "ai_coach",
-                                                    onClick = { navController.navigate("ai_coach") },
-                                                    icon = { Icon(Icons.Default.AutoAwesome, contentDescription = "AI Coach") },
-                                                    label = { Text("AI Coach") }
-                                                )
-                                                NavigationRailItem(
-                                                    selected = currentRoute == "live_scores",
-                                                    onClick = { navController.navigate("live_scores") },
-                                                    icon = { Icon(Icons.Default.SportsCricket, contentDescription = "Live Scores") },
-                                                    label = { Text("Live") }
-                                                )
-                                                NavigationRailItem(
-                                                    selected = currentRoute == "profile",
-                                                    onClick = { navController.navigate("profile") },
-                                                    icon = { Icon(Icons.Default.AccountCircle, contentDescription = "Profile") },
-                                                    label = { Text("Profile") }
-                                                )
                                             }
                                         }
 
-                                        NavHost(
-                                            navController = navController,
-                                            startDestination = "home",
-                                            modifier = Modifier.weight(1f),
-                                            enterTransition = {
-                                                fadeIn(tween(220)) + slideInHorizontally(initialOffsetX = { it / 12 }, animationSpec = tween(220))
-                                            },
-                                            exitTransition = {
-                                                fadeOut(tween(180))
-                                            },
-                                            popEnterTransition = {
-                                                fadeIn(tween(220)) + slideInHorizontally(initialOffsetX = { -it / 12 }, animationSpec = tween(220))
-                                            },
-                                            popExitTransition = {
-                                                fadeOut(tween(180)) + slideOutHorizontally(targetOffsetX = { it / 12 }, animationSpec = tween(180))
-                                            }
-                                        ) {
-                                            composable("home") {
-                                                HomeScreen(
-                                                    uiState = uiState,
-                                                    onOpenLiveMatch = { matchId -> navController.navigate("live_match/$matchId") },
-                                                    onOpenLiveScores = { navController.navigate("live_scores") },
-                                                    onOpenMyTeam = { navigateTopLevel("my_team") },
-                                                    onOpenFindTeams = { navigateTopLevel("find_teams") },
-                                                    onOpenPlayers = { navController.navigate("players") },
-                                                    onOpenAiCoach = { navController.navigate("ai_coach") },
-                                                    onOpenMatches = { navigateTopLevel("matches?tab=0") },
-                                                    onOpenStats = { navController.navigate("stats") },
-                                                    onOpenCaptainDashboard = { navController.navigate("captain_dashboard") },
-                                                    onOpenAdminPanel = { navController.navigate("admin_panel") },
-                                                    onOpenNotifications = { navController.navigate("notifications") }
-                                                )
-                                            }
+                                        composable(
+                                            route = "live_match/{matchId}",
+                                            arguments = listOf(navArgument("matchId") { type = NavType.StringType })
+                                        ) { entry ->
+                                            val matchId = entry.arguments?.getString("matchId") ?: ""
+                                            LiveMatchScreen(
+                                                matchId = matchId,
+                                                uiState = uiState,
+                                                viewModel = viewModel,
+                                                onOpenMatchChat = { id -> navController.navigate("chat?channelId=$id") }
+                                            )
+                                        }
 
-                                            composable("my_team") {
-                                                MyTeamScreen(
-                                                    uiState = uiState,
-                                                    onSaveTeam = viewModel::saveTeam,
-                                                    onDeleteTeam = viewModel::deleteTeam,
-                                                    onSavePlayer = viewModel::savePlayer,
-                                                    onRemovePlayer = viewModel::removePlayer,
-                                                    onOpenTeamChat = { teamId -> navController.navigate("chat?channelId=$teamId") },
-                                                    onOpenCaptainDashboard = { navController.navigate("captain_dashboard") },
-                                                    onOpenPlayers = { navController.navigate("players") },
-                                                    onRespondToJoinRequest = viewModel::respondToTeamJoinRequest
-                                                )
-                                            }
+                                        composable(
+                                            route = "chat?channelId={channelId}",
+                                            arguments = listOf(navArgument("channelId") { type = NavType.StringType; nullable = true; defaultValue = null })
+                                        ) { entry ->
+                                            val channelId = entry.arguments?.getString("channelId")
+                                            ChatScreen(
+                                                uiState = uiState,
+                                                viewModel = viewModel,
+                                                initialChannelId = channelId
+                                            )
+                                        }
 
-                                            composable("find_teams") {
-                                                FindTeamsScreen(
-                                                    uiState = uiState,
-                                                    onSendMatchInvite = viewModel::sendMatchInvite,
-                                                    onOpenPlayers = { navController.navigate("players") }
-                                                )
-                                            }
+                                        composable("stats") {
+                                            StatsScreen(uiState = uiState)
+                                        }
 
-                                            composable("players") {
-                                                PlayersScreen(
-                                                    uiState = uiState,
-                                                    onSendJoinRequest = viewModel::sendTeamJoinRequest,
-                                                    onRespondToJoinRequest = viewModel::respondToTeamJoinRequest,
-                                                    onCancelJoinRequest = viewModel::cancelTeamJoinRequest,
-                                                    onOpenMyTeam = { navigateTopLevel("my_team") },
-                                                    onDismissError = viewModel::dismissError
-                                                )
-                                            }
+                                        composable("captain_dashboard") {
+                                            CaptainDashboardScreen(
+                                                uiState = uiState,
+                                                onToggleScorer = viewModel::toggleScorerPermission,
+                                                onPostAnnouncement = { teamId, text ->
+                                                    viewModel.sendChatMessage(teamId, ChatType.TEAM, text, null, isAnnouncement = true)
+                                                },
+                                                onDeleteTeam = viewModel::deleteTeam,
+                                                onOpenMyTeam = { navigateTopLevel("my_team") },
+                                                onOpenMatches = { navigateTopLevel("matches?tab=1") },
+                                                onOpenTeamChat = { teamId -> navController.navigate("chat?channelId=$teamId") },
+                                                onOpenPlayers = { navController.navigate("players") }
+                                            )
+                                        }
 
-                                            composable("ai_coach") {
-                                                AiCoachScreen(
-                                                    appUiState = uiState,
-                                                    coachViewModel = coachViewModel
-                                                )
-                                            }
+                                        composable("admin_panel") {
+                                            AdminPanelScreen(
+                                                uiState = uiState,
+                                                onUpdateUserRole = viewModel::updateUserRole,
+                                                onToggleUserSuspension = viewModel::toggleUserSuspension,
+                                                onToggleTeamVerification = viewModel::toggleTeamVerification,
+                                                onToggleTeamSuspension = viewModel::toggleTeamSuspension,
+                                                onDeleteTeam = viewModel::deleteTeam,
+                                                onResolveReport = viewModel::resolveReport,
+                                                onOpenLiveMatch = { matchId -> navController.navigate("live_match/$matchId") }
+                                            )
+                                        }
 
-                                            composable(
-                                                route = "matches?tab={tab}",
-                                                arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })
-                                            ) { entry ->
-                                                val tab = entry.arguments?.getInt("tab") ?: 0
-                                                MatchesScreen(
-                                                    uiState = uiState,
-                                                    initialTab = tab,
-                                                    onOpenLiveMatch = { matchId -> navController.navigate("live_match/$matchId") },
-                                                    onOpenMatchChat = { matchId -> navController.navigate("chat?channelId=$matchId") },
-                                                    onRespondInvite = viewModel::respondToInvite,
-                                                    onRescheduleOrCancel = viewModel::rescheduleOrCancelMatch,
-                                                    onRecordTossAndStart = viewModel::recordTossAndStart
-                                                )
-                                            }
+                                        composable("notifications") {
+                                            NotificationsScreen(
+                                                uiState = uiState,
+                                                onMarkRead = viewModel::markNotificationRead,
+                                                onMarkAllRead = viewModel::markAllNotificationsRead,
+                                                onOpenMatch = { matchId -> navController.navigate("live_match/$matchId") },
+                                                onOpenChat = { channelId -> navController.navigate("chat?channelId=$channelId") },
+                                                onOpenPlayers = { navController.navigate("players") }
+                                            )
+                                        }
 
-                                            composable("live_scores") {
-                                                LazyColumn(
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    contentPadding = PaddingValues(16.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                                ) {
-                                                    if (uiState.liveMatches.isEmpty()) {
-                                                        item {
-                                                            EmptyStateCard(
-                                                                title = "No Live Matches Right Now",
-                                                                subtitle = "Start a Digital Toss on any accepted fixture in Matches to begin live scoring."
-                                                            )
-                                                        }
-                                                    } else {
-                                                        items(uiState.liveMatches, key = { it.id }) { match ->
-                                                            LiveScoreSpotlightCard(
-                                                                match = match,
-                                                                teams = uiState.teams,
-                                                                onClick = { navController.navigate("live_match/${match.id}") }
-                                                            )
-                                                        }
-                                                    }
+                                        composable("profile") {
+                                            ProfileScreen(
+                                                uiState = uiState,
+                                                onOpenCaptainDashboard = { navController.navigate("captain_dashboard") },
+                                                onOpenAdminPanel = { navController.navigate("admin_panel") },
+                                                onOpenAiCoach = { navController.navigate("ai_coach") },
+                                                onOpenStats = { navController.navigate("stats") },
+                                                onOpenNotifications = { navController.navigate("notifications") },
+                                                onUpdateProfile = viewModel::updateProfile,
+                                                onSignOut = {
+                                                    coachViewModel.clearSession()
+                                                    viewModel.logout()
                                                 }
-                                            }
-
-                                            composable(
-                                                route = "live_match/{matchId}",
-                                                arguments = listOf(navArgument("matchId") { type = NavType.StringType })
-                                            ) { entry ->
-                                                val matchId = entry.arguments?.getString("matchId") ?: ""
-                                                LiveMatchScreen(
-                                                    matchId = matchId,
-                                                    uiState = uiState,
-                                                    viewModel = viewModel,
-                                                    onOpenMatchChat = { id -> navController.navigate("chat?channelId=$id") }
-                                                )
-                                            }
-
-                                            composable(
-                                                route = "chat?channelId={channelId}",
-                                                arguments = listOf(navArgument("channelId") { type = NavType.StringType; nullable = true; defaultValue = null })
-                                            ) { entry ->
-                                                val channelId = entry.arguments?.getString("channelId")
-                                                ChatScreen(
-                                                    uiState = uiState,
-                                                    viewModel = viewModel,
-                                                    initialChannelId = channelId
-                                                )
-                                            }
-
-                                            composable("stats") {
-                                                StatsScreen(uiState = uiState)
-                                            }
-
-                                            composable("captain_dashboard") {
-                                                CaptainDashboardScreen(
-                                                    uiState = uiState,
-                                                    onToggleScorer = viewModel::toggleScorerPermission,
-                                                    onPostAnnouncement = { teamId, text ->
-                                                        viewModel.sendChatMessage(teamId, ChatType.TEAM, text, null, isAnnouncement = true)
-                                                    },
-                                                    onDeleteTeam = viewModel::deleteTeam,
-                                                    onOpenMyTeam = { navigateTopLevel("my_team") },
-                                                    onOpenMatches = { navigateTopLevel("matches?tab=1") },
-                                                    onOpenTeamChat = { teamId -> navController.navigate("chat?channelId=$teamId") },
-                                                    onOpenPlayers = { navController.navigate("players") }
-                                                )
-                                            }
-
-                                            composable("admin_panel") {
-                                                AdminPanelScreen(
-                                                    uiState = uiState,
-                                                    onUpdateUserRole = viewModel::updateUserRole,
-                                                    onToggleUserSuspension = viewModel::toggleUserSuspension,
-                                                    onToggleTeamVerification = viewModel::toggleTeamVerification,
-                                                    onToggleTeamSuspension = viewModel::toggleTeamSuspension,
-                                                    onDeleteTeam = viewModel::deleteTeam,
-                                                    onResolveReport = viewModel::resolveReport,
-                                                    onOpenLiveMatch = { matchId -> navController.navigate("live_match/$matchId") }
-                                                )
-                                            }
-
-                                            composable("notifications") {
-                                                NotificationsScreen(
-                                                    uiState = uiState,
-                                                    onMarkRead = viewModel::markNotificationRead,
-                                                    onMarkAllRead = viewModel::markAllNotificationsRead,
-                                                    onOpenMatch = { matchId -> navController.navigate("live_match/$matchId") },
-                                                    onOpenChat = { channelId -> navController.navigate("chat?channelId=$channelId") },
-                                                    onOpenPlayers = { navController.navigate("players") }
-                                                )
-                                            }
-
-                                            composable("profile") {
-                                                ProfileScreen(
-                                                    uiState = uiState,
-                                                    onOpenCaptainDashboard = { navController.navigate("captain_dashboard") },
-                                                    onOpenAdminPanel = { navController.navigate("admin_panel") },
-                                                    onOpenAiCoach = { navController.navigate("ai_coach") },
-                                                    onOpenStats = { navController.navigate("stats") },
-                                                    onOpenNotifications = { navController.navigate("notifications") },
-                                                    onUpdateProfile = viewModel::updateProfile,
-                                                    onSignOut = {
-                                                        coachViewModel.clearSession()
-                                                        viewModel.logout(context)
-                                                    }
-                                                )
-                                            }
+                                            )
                                         }
                                     }
                                 }

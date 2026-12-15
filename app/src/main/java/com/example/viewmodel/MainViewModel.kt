@@ -1,7 +1,5 @@
 package com.example.viewmodel
 
-import android.content.Context
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.model.BallEventEntity
@@ -24,12 +22,7 @@ import com.example.data.model.TossDecision
 import com.example.data.model.UserEntity
 import com.example.data.model.UserRole
 import com.example.data.model.WicketType
-import com.example.data.remote.GoogleAuthHelper
 import com.example.data.repository.CricketRepository
-import com.example.data.repository.CurrentUserLoadState
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,17 +30,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class AppUiState(
     val isReady: Boolean = false,
-    val isLoading: Boolean = true,
-    val needsProfileSetup: Boolean = false,
+    val isLoading: Boolean = false,
     val currentUser: UserEntity? = null,
     val users: List<UserEntity> = emptyList(),
     val teams: List<TeamEntity> = emptyList(),
@@ -109,83 +98,51 @@ data class AppUiState(
     }
 }
 
-class MainViewModel(
-    private val repository: CricketRepository,
-    private val currentUserId: String,
-    private val currentUserEmail: String
-) : ViewModel() {
+class MainViewModel(private val repository: CricketRepository) : ViewModel() {
 
-    companion object {
-        private const val TAG = "MainViewModel"
-    }
-
+    private val _isSeeded = MutableStateFlow(false)
     private val _authError = MutableStateFlow<String?>(null)
     val authError: StateFlow<String?> = _authError.asStateFlow()
-
-    private val _isSubmittingAuth = MutableStateFlow(false)
-    val isSubmittingAuth: StateFlow<Boolean> = _isSubmittingAuth.asStateFlow()
-
-    private val _streamError = MutableStateFlow<String?>(null)
 
     private val _toastEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toastEvents = _toastEvents.asSharedFlow()
 
-    private fun <T> Flow<T>.captureStreamError(label: String, fallback: T): Flow<T> =
-        this.catch { e ->
-            if (e is CancellationException) throw e
-            val message = when (e) {
-                is FirebaseFirestoreException -> e.localizedMessage ?: "Cloud sync error ($label)."
-                else -> e.localizedMessage ?: "Unable to sync $label."
-            }
-            Log.e(TAG, "Stream error on $label: $message", e)
-            _streamError.value = message
-            emit(fallback)
+    init {
+        viewModelScope.launch {
+            repository.ensureSeeded()
+            _isSeeded.value = true
         }
-
-    private val currentUserStateFlow: Flow<CurrentUserLoadState> =
-        repository.observeCurrentUserState(currentUserId)
-            .captureStreamError("profile", CurrentUserLoadState(isLoaded = true, user = null))
-
-    private val currentUserOnlyFlow: Flow<UserEntity?> =
-        currentUserStateFlow.map { it.user }.distinctUntilChanged()
+    }
 
     private val coreDataFlow = combine(
-        currentUserStateFlow,
-        repository.observeAllUsers(currentUserId, currentUserEmail)
-            .captureStreamError("players directory", emptyList()),
-        repository.allTeams.captureStreamError("teams", emptyList()),
-        repository.allPlayers.captureStreamError("squads", emptyList())
-    ) { userLoad, users, teams, players ->
-        CoreSlice(userLoad, users, teams, players)
+        repository.currentUser,
+        repository.allUsers,
+        repository.allTeams,
+        repository.allPlayers
+    ) { user, users, teams, players ->
+        CoreSlice(user, users, teams, players)
     }
 
     private val activityDataFlow = combine(
-        repository.allMatches.captureStreamError("matches", emptyList()),
-        repository.allMatchStats.captureStreamError("stats", emptyList()),
-        repository.allMessages.captureStreamError("messages", emptyList()),
-        repository.observeNotifications(currentUserId).captureStreamError("notifications", emptyList()),
-        repository.observeReports(currentUserId, currentUserOnlyFlow).captureStreamError("reports", emptyList())
+        repository.allMatches,
+        repository.allMatchStats,
+        repository.allMessages,
+        repository.currentNotifications,
+        repository.allReports
     ) { matches, stats, messages, notifications, reports ->
         ActivitySlice(matches, stats, messages, notifications, reports)
     }
 
-    private val joinRequestsFlow =
-        repository.observeTeamJoinRequests(currentUserId)
-            .captureStreamError("team requests", emptyList())
-
     val uiState: StateFlow<AppUiState> = combine(
+        _isSeeded,
         coreDataFlow,
         activityDataFlow,
-        joinRequestsFlow,
-        _streamError
-    ) { core, act, joinRequests, streamErr ->
-        val loaded = core.userLoad.isLoaded
-        val user = core.userLoad.user
+        repository.allTeamJoinRequests
+    ) { seeded, core, act, joinRequests ->
         AppUiState(
-            isReady = loaded,
-            isLoading = !loaded,
-            needsProfileSetup = loaded && user == null && streamErr == null,
-            currentUser = user,
+            isReady = seeded,
+            isLoading = !seeded,
+            currentUser = core.currentUser,
             users = core.users,
             teams = core.teams,
             players = core.players,
@@ -194,8 +151,7 @@ class MainViewModel(
             messages = act.messages,
             notifications = act.notifications,
             reports = act.reports,
-            teamJoinRequests = joinRequests,
-            errorMessage = streamErr
+            teamJoinRequests = joinRequests
         )
     }.stateIn(
         scope = viewModelScope,
@@ -203,45 +159,47 @@ class MainViewModel(
         initialValue = AppUiState()
     )
 
-    fun observeMatch(matchId: String): Flow<MatchEntity?> =
-        repository.observeMatch(matchId).captureStreamError("match", null)
-
-    fun observeBallEvents(matchId: String): Flow<List<BallEventEntity>> =
-        repository.observeBallEvents(matchId).captureStreamError("ball events", emptyList())
-
-    fun observeMatchStats(matchId: String): Flow<List<PlayerMatchStatEntity>> =
-        repository.observeMatchStats(matchId).captureStreamError("match stats", emptyList())
-
-    fun observeMessages(channelId: String): Flow<List<ChatMessageEntity>> =
-        repository.observeMessages(channelId).captureStreamError("chat messages", emptyList())
+    fun observeMatch(matchId: String): Flow<MatchEntity?> = repository.observeMatch(matchId)
+    fun observeBallEvents(matchId: String): Flow<List<BallEventEntity>> = repository.observeBallEvents(matchId)
+    fun observeMatchStats(matchId: String): Flow<List<PlayerMatchStatEntity>> = repository.observeMatchStats(matchId)
+    fun observeMessages(channelId: String): Flow<List<ChatMessageEntity>> = repository.observeMessages(channelId)
 
     fun clearAuthError() {
         _authError.value = null
     }
 
     fun dismissError() {
-        _streamError.value = null
+        // Local Room persistence does not emit cloud stream errors
     }
 
-    fun completeProfile(
-        firebaseUser: FirebaseUser,
-        name: String,
-        username: String,
-        role: UserRole,
-        location: String,
-        playerRole: PlayerRole,
-        battingStyle: String,
-        bowlingStyle: String,
-        avatarUri: String?
-    ) {
-        if (_isSubmittingAuth.value) return
+    fun login(username: String, password: String) {
         viewModelScope.launch {
-            _isSubmittingAuth.value = true
             _authError.value = null
-            repository.completeUserProfile(
-                firebaseUser = firebaseUser,
+            repository.login(username, password)
+                .onSuccess { _toastEvents.tryEmit("Welcome back, @${it.username}!") }
+                .onFailure { _authError.value = it.localizedMessage ?: "Sign in failed." }
+        }
+    }
+
+    fun register(
+        name: String,
+        email: String,
+        username: String,
+        password: String,
+        role: UserRole,
+        location: String = "",
+        playerRole: PlayerRole = PlayerRole.ALL_ROUNDER,
+        battingStyle: String = "Right-hand bat",
+        bowlingStyle: String = "Right-arm medium",
+        avatarUri: String? = null
+    ) {
+        viewModelScope.launch {
+            _authError.value = null
+            repository.register(
                 name = name,
+                email = email,
                 username = username,
+                password = password,
                 role = role,
                 location = location,
                 playerRole = playerRole,
@@ -250,8 +208,7 @@ class MainViewModel(
                 avatarUri = avatarUri
             )
                 .onSuccess { _toastEvents.tryEmit("Welcome to Cricketers, @${it.username}!") }
-                .onFailure { _authError.value = it.localizedMessage ?: "Profile setup failed." }
-            _isSubmittingAuth.value = false
+                .onFailure { _authError.value = it.localizedMessage ?: "Registration failed." }
         }
     }
 
@@ -283,10 +240,8 @@ class MainViewModel(
         }
     }
 
-    fun logout(context: Context) {
-        viewModelScope.launch {
-            GoogleAuthHelper.signOut(context)
-        }
+    fun logout() {
+        repository.logout()
     }
 
     fun saveTeam(
@@ -580,7 +535,7 @@ class MainViewModel(
     }
 
     private data class CoreSlice(
-        val userLoad: CurrentUserLoadState,
+        val currentUser: UserEntity?,
         val users: List<UserEntity>,
         val teams: List<TeamEntity>,
         val players: List<PlayerEntity>
