@@ -9,6 +9,7 @@ import com.example.data.model.TeamJoinRequestEntity
 import com.example.data.model.UserEntity
 import com.example.data.model.UserRole
 import com.example.data.remote.SupabaseClient
+import com.example.data.remote.SupabaseConfig
 import com.example.data.remote.toSupabaseDto
 import com.example.viewmodel.AppUiState
 import org.junit.Assert.assertEquals
@@ -102,6 +103,27 @@ class ExampleRobolectricTest {
 
         assertFalse(SupabaseClient.isJwtToken("sb_publishable_example_opaque_key"))
         assertTrue(SupabaseClient.isJwtToken("eyJhbGciOi.eyJyb2xlIjoi.c2lnbmF0dXJl"))
+
+        assertEquals(
+            "https://lazpmaauhbibdulqgvoi.supabase.co",
+            SupabaseConfig.normalizeUrl("https://lazpmaauhbibdulqgvoi.supabase.co/rest/v1/")
+        )
+        assertEquals(
+            "https://lazpmaauhbibdulqgvoi.supabase.co",
+            SupabaseConfig.normalizeUrl("lazpmaauhbibdulqgvoi")
+        )
+        val swappedKeyIssue = SupabaseConfig.diagnoseConfiguration(
+            "https://lazpmaauhbibdulqgvoi.supabase.co",
+            "lazpmaauhbibdulqgvoi"
+        )
+        assertTrue(swappedKeyIssue?.contains("Project ID") == true)
+        assertEquals(
+            null,
+            SupabaseConfig.diagnoseConfiguration(
+                "https://lazpmaauhbibdulqgvoi.supabase.co",
+                "sb_publishable_example_valid_key_123"
+            )
+        )
 
         val duplicateMsg = SupabaseClient.parseSupabaseError(
             statusCode = 409,

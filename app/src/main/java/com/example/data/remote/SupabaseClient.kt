@@ -95,10 +95,9 @@ class SupabaseClient {
     private inline fun <reified T> singleAdapter(): JsonAdapter<T> = moshi.adapter(T::class.java)
 
     private fun requireConfigured() {
-        if (!SupabaseConfig.isConfigured) {
-            throw IllegalStateException(
-                "Supabase is not configured yet. Add SUPABASE_URL and SUPABASE_ANON_KEY in AI Studio Secrets."
-            )
+        val issue = SupabaseConfig.configurationIssue
+        if (issue != null) {
+            throw IllegalStateException(issue)
         }
     }
 

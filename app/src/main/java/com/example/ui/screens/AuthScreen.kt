@@ -187,7 +187,8 @@ fun AuthScreen(
                             tint = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            text = "Add SUPABASE_URL and SUPABASE_ANON_KEY in AI Studio Secrets, then run supabase/schema.sql in your Supabase SQL Editor to connect.",
+                            text = SupabaseConfig.configurationIssue
+                                ?: "Add SUPABASE_URL and SUPABASE_ANON_KEY in AI Studio Secrets, then run supabase/schema.sql in your Supabase SQL Editor to connect.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
