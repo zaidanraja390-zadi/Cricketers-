@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -46,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -61,6 +66,8 @@ import com.example.ui.components.PlayerRolePill
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TeamCrestAvatar
 import com.example.ui.components.TeamTitleWithBadge
+import com.example.ui.theme.FloodlightGold
+import com.example.ui.theme.PitchEmerald
 import com.example.viewmodel.AppUiState
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -158,15 +165,28 @@ fun FindTeamsScreen(
                     val squad = uiState.players.filter { it.teamId == team.id }
                     val isMyTeam = team.id == uiState.myTeam?.id
 
+                    val teamAccent = Color(team.logoColorHex)
                     Card(
                         onClick = { viewingTeam = team },
                         shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, teamAccent.copy(alpha = 0.35f))
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        Column {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(teamAccent, PitchEmerald, FloodlightGold)
+                                        )
+                                    )
+                            )
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -220,15 +240,20 @@ fun FindTeamsScreen(
                                 if (!isMyTeam && uiState.myTeam != null) {
                                     Button(
                                         onClick = { challengingTeam = team },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = FloodlightGold,
+                                            contentColor = Color(0xFF231500)
+                                        ),
                                         modifier = Modifier
                                             .weight(1f)
                                             .testTag("challenge_team_${team.id}")
                                     ) {
                                         Icon(Icons.Default.SportsCricket, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Challenge")
+                                        Text("Challenge", fontWeight = FontWeight.Bold)
                                     }
                                 }
+                            }
                             }
                         }
                     }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -118,11 +120,11 @@ fun AppLaunchSplash(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.radialGradient(
+                Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFF0E4A2D),
-                        Color(0xFF062415),
-                        Color(0xFF03100A)
+                        Color(0xFF0A6E43),
+                        Color(0xFF075985),
+                        Color(0xFF062925)
                     )
                 )
             )
@@ -130,18 +132,23 @@ fun AppLaunchSplash(
         contentAlignment = Alignment.Center
     ) {
         // Expanding stadium pulse rings behind the crest
-        Canvas(modifier = Modifier.size(320.dp)) {
+        Canvas(modifier = Modifier.size(340.dp)) {
             val baseRadius = size.minDimension * 0.24f
-            val expand = pulseRadius.value * (size.minDimension * 0.26f)
+            val expand = pulseRadius.value * (size.minDimension * 0.28f)
             if (pulseAlpha.value > 0.01f) {
                 drawCircle(
-                    color = Color(0xFF53FF1A).copy(alpha = pulseAlpha.value * 0.55f),
+                    color = Color(0xFF34D399).copy(alpha = pulseAlpha.value * 0.65f),
                     radius = baseRadius + expand,
                     style = Stroke(width = 4.dp.toPx())
                 )
                 drawCircle(
-                    color = Color(0xFFFFC107).copy(alpha = pulseAlpha.value * 0.35f),
-                    radius = baseRadius + expand * 0.65f,
+                    color = Color(0xFFFFC107).copy(alpha = pulseAlpha.value * 0.5f),
+                    radius = baseRadius + expand * 0.7f,
+                    style = Stroke(width = 3.dp.toPx())
+                )
+                drawCircle(
+                    color = Color(0xFF38BDF8).copy(alpha = pulseAlpha.value * 0.35f),
+                    radius = baseRadius + expand * 0.42f,
                     style = Stroke(width = 2.dp.toPx())
                 )
             }
@@ -162,7 +169,13 @@ fun AppLaunchSplash(
                     }
                     .clip(CircleShape)
                     .background(Color(0xFFFDFDFD))
-                    .border(3.dp, Color(0xFF53FF1A), CircleShape)
+                    .border(
+                        width = 3.5.dp,
+                        brush = Brush.linearGradient(
+                            listOf(Color(0xFF34D399), Color(0xFFFFC107), Color(0xFF38BDF8))
+                        ),
+                        shape = CircleShape
+                    )
                     .padding(8.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -194,25 +207,44 @@ fun AppLaunchSplash(
 
                 Box(
                     modifier = Modifier
-                        .width((160 * lineProgress.value).dp)
-                        .height(3.dp)
+                        .width((176 * lineProgress.value).dp)
+                        .height(3.5.dp)
                         .clip(RoundedCornerShape(50))
                         .background(
                             Brush.horizontalGradient(
-                                listOf(Color(0xFF53FF1A), Color(0xFFFFC107))
+                                listOf(Color(0xFF34D399), Color(0xFFFFC107), Color(0xFF38BDF8))
                             )
                         )
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                Text(
-                    text = "TEAMS • MATCHMAKING • LIVE SCORING",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.78f),
-                    letterSpacing = 1.6.sp
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SplashFeatureBadge("Players", Color(0xFF38BDF8))
+                    SplashFeatureBadge("Teams", Color(0xFF34D399))
+                    SplashFeatureBadge("Live Score", Color(0xFFFFC107))
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SplashFeatureBadge(label: String, accentColor: Color) {
+    Surface(
+        color = accentColor.copy(alpha = 0.2f),
+        shape = RoundedCornerShape(50),
+        modifier = Modifier.border(1.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(50))
+    ) {
+        Text(
+            text = label,
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+        )
     }
 }

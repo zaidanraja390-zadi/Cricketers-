@@ -15,22 +15,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF4CD68A),
-    onPrimary = Color(0xFF00391D),
-    primaryContainer = PitchEmerald,
+    primary = Color(0xFF34D399),
+    onPrimary = Color(0xFF003822),
+    primaryContainer = Color(0xFF065F46),
     onPrimaryContainer = PitchEmeraldContainer,
     secondary = FloodlightGoldBright,
-    onSecondary = Color(0xFF281B00),
-    secondaryContainer = Color(0xFF4D3800),
+    onSecondary = Color(0xFF2E1A00),
+    secondaryContainer = Color(0xFF5C3A00),
     onSecondaryContainer = FloodlightGoldContainer,
-    tertiary = Color(0xFF66D7C5),
-    onTertiary = Color(0xFF003730),
-    tertiaryContainer = TurfTeal,
+    tertiary = Color(0xFF38BDF8),
+    onTertiary = Color(0xFF00334E),
+    tertiaryContainer = Color(0xFF075985),
     onTertiaryContainer = TurfTealContainer,
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
+    error = Color(0xFFFF8FA3),
+    onError = Color(0xFF5C0018),
+    errorContainer = Color(0xFF881337),
+    onErrorContainer = CricketCrimsonContainer,
     background = NightTurfBackground,
     onBackground = NightTurfText,
     surface = NightTurfSurface,
@@ -46,7 +46,7 @@ private val LightColorScheme = lightColorScheme(
     primaryContainer = PitchEmeraldContainer,
     onPrimaryContainer = OnPitchEmeraldContainer,
     secondary = FloodlightGold,
-    onSecondary = Color(0xFF1F1600),
+    onSecondary = Color(0xFF231500),
     secondaryContainer = FloodlightGoldContainer,
     onSecondaryContainer = OnFloodlightGoldContainer,
     tertiary = TurfTeal,
@@ -58,18 +58,18 @@ private val LightColorScheme = lightColorScheme(
     errorContainer = CricketCrimsonContainer,
     onErrorContainer = OnCricketCrimsonContainer,
     background = StadiumCream,
-    onBackground = Color(0xFF101C15),
+    onBackground = Color(0xFF0B1F16),
     surface = StadiumSurface,
-    onSurface = Color(0xFF101C15),
+    onSurface = Color(0xFF0B1F16),
     surfaceVariant = StadiumSurfaceVariant,
-    onSurfaceVariant = Color(0xFF3E5145),
+    onSurfaceVariant = Color(0xFF355345),
     outline = StadiumOutline
 )
 
 val PitchPulseShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
 

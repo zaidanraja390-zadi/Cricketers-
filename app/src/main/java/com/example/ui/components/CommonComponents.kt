@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,13 +45,19 @@ import com.example.data.model.MatchStatus
 import com.example.data.model.PlayerEntity
 import com.example.data.model.PlayerRole
 import com.example.data.model.TeamEntity
+import com.example.ui.theme.BowlerViolet
+import com.example.ui.theme.CoachIndigo
 import com.example.ui.theme.CricketCrimson
 import com.example.ui.theme.FloodlightGold
+import com.example.ui.theme.MatchOrange
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.PitchEmerald
+import com.example.ui.theme.StadiumSky
+import com.example.ui.theme.TurfTeal
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 object CricketFormatters {
     private val dateTimeFmt = SimpleDateFormat("EEE, MMM d • h:mm a", Locale.getDefault())
@@ -72,11 +79,25 @@ object CricketFormatters {
         MatchStatus.LIVE.name -> CricketCrimson
         MatchStatus.ACCEPTED.name -> PitchEmerald
         MatchStatus.PENDING.name -> FloodlightGold
-        MatchStatus.NEGOTIATING.name -> Color(0xFF0284C7)
-        MatchStatus.COMPLETED.name -> Color(0xFF2E7D32)
-        MatchStatus.REJECTED.name, MatchStatus.CANCELLED.name -> Color(0xFF757575)
+        MatchStatus.NEGOTIATING.name -> TurfTeal
+        MatchStatus.COMPLETED.name -> Color(0xFF16A34A)
+        MatchStatus.REJECTED.name, MatchStatus.CANCELLED.name -> Color(0xFF64748B)
         else -> PitchEmerald
     }
+}
+
+private val avatarPalettes = listOf(
+    PitchEmerald to TurfTeal,
+    TurfTeal to CoachIndigo,
+    BowlerViolet to CricketCrimson,
+    MatchOrange to FloodlightGold,
+    CoachIndigo to StadiumSky,
+    Color(0xFF0F766E) to PitchEmerald
+)
+
+private fun paletteForKey(key: String): Pair<Color, Color> {
+    val idx = abs(key.hashCode()) % avatarPalettes.size
+    return avatarPalettes[idx]
 }
 
 @Composable
@@ -85,29 +106,31 @@ fun TeamCrestAvatar(
     size: Dp = 48.dp,
     modifier: Modifier = Modifier
 ) {
-    val bgColor = Color(team?.logoColorHex ?: 0xFF0D4A2E)
+    val bgColor = Color(team?.logoColorHex ?: 0xFF0B8A4E)
+    val logoUri = team?.logoUri
+    val teamName = team?.name ?: "Team"
     Box(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.28f))
             .background(
                 Brush.linearGradient(
-                    colors = listOf(bgColor, bgColor.copy(alpha = 0.78f))
+                    colors = listOf(bgColor, bgColor.copy(alpha = 0.72f))
                 )
             )
-            .border(1.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(size * 0.28f)),
+            .border(1.5.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(size * 0.28f)),
         contentAlignment = Alignment.Center
     ) {
-        if (!team?.logoUri.isNullOrBlank()) {
+        if (!logoUri.isNullOrBlank()) {
             AsyncImage(
-                model = team?.logoUri,
-                contentDescription = "${team?.name ?: "Team"} logo",
+                model = logoUri,
+                contentDescription = "$teamName logo",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
         } else {
             Text(
-                text = team?.logoInitials ?: "PP",
+                text = team?.logoInitials ?: "CR",
                 color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
@@ -122,17 +145,18 @@ fun PlayerAvatar(
     size: Dp = 46.dp,
     modifier: Modifier = Modifier
 ) {
+    val (startColor, endColor) = paletteForKey(player.id.ifBlank { player.name })
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
+            .background(Brush.linearGradient(listOf(startColor, endColor)))
+            .border(2.dp, Color.White.copy(alpha = 0.55f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = "#${player.jerseyNumber}",
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = Color.White,
             fontFamily = MonoFontFamily,
             fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.labelLarge
@@ -158,17 +182,18 @@ fun UserAvatar(
 ) {
     val label = name.trim().ifBlank { username.removePrefix("@") }.ifBlank { "P" }
     val initial = label.first().uppercaseChar().toString()
+    val (startColor, endColor) = paletteForKey(username.ifBlank { label })
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
+            .background(Brush.linearGradient(listOf(startColor, endColor)))
+            .border(2.dp, Color.White.copy(alpha = 0.6f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = initial,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = Color.White,
             fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.titleMedium
         )
@@ -247,7 +272,7 @@ fun StatusPill(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.border(1.dp, color.copy(alpha = 0.32f), RoundedCornerShape(50)),
         color = color.copy(alpha = 0.14f),
         shape = RoundedCornerShape(50)
     ) {
@@ -255,7 +280,7 @@ fun StatusPill(
             text = text,
             color = color,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -267,10 +292,10 @@ fun StatusPill(
 fun PlayerRolePill(roleString: String) {
     val role = enumValues<PlayerRole>().firstOrNull { it.name == roleString } ?: PlayerRole.BATSMAN
     val color = when (role) {
-        PlayerRole.BATSMAN -> Color(0xFF1565C0)
-        PlayerRole.BOWLER -> Color(0xFF6A1B9A)
+        PlayerRole.BATSMAN -> TurfTeal
+        PlayerRole.BOWLER -> BowlerViolet
         PlayerRole.ALL_ROUNDER -> PitchEmerald
-        PlayerRole.WICKETKEEPER -> Color(0xFFBF360C)
+        PlayerRole.WICKETKEEPER -> MatchOrange
     }
     StatusPill(text = role.label, color = color)
 }
@@ -293,7 +318,7 @@ fun TeamTitleWithBadge(team: TeamEntity, modifier: Modifier = Modifier) {
             Icon(
                 imageVector = Icons.Default.Verified,
                 contentDescription = "Verified team",
-                tint = MaterialTheme.colorScheme.primary,
+                tint = TurfTeal,
                 modifier = Modifier.size(16.dp)
             )
         }
@@ -308,30 +333,50 @@ fun EmptyStateCard(
     action: (@Composable () -> Unit)? = null
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                shape = MaterialTheme.shapes.large
+            ),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        color = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.SportsCricket,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(36.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(PitchEmerald.copy(alpha = 0.16f), TurfTeal.copy(alpha = 0.16f))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.SportsCricket,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
             if (action != null) {
                 Spacer(modifier = Modifier.size(4.dp))

@@ -47,6 +47,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -56,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -239,6 +241,10 @@ fun PitchPulseApp(
                                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                                 topBar = {
                                     TopAppBar(
+                                        colors = TopAppBarDefaults.topAppBarColors(
+                                            containerColor = MaterialTheme.colorScheme.surface,
+                                            titleContentColor = MaterialTheme.colorScheme.onSurface
+                                        ),
                                         title = {
                                             Text(
                                                 text = screenTitle,
@@ -252,18 +258,24 @@ fun PitchPulseApp(
                                                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                                                 }
                                             } else {
-                                                Icon(
-                                                    imageVector = Icons.Default.SportsCricket,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.padding(start = 12.dp, end = 4.dp)
-                                                )
+                                                Surface(
+                                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                                    shape = MaterialTheme.shapes.small,
+                                                    modifier = Modifier.padding(start = 12.dp, end = 6.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.SportsCricket,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.padding(6.dp)
+                                                    )
+                                                }
                                             }
                                         },
                                         actions = {
                                             Surface(
                                                 onClick = { navController.navigate("live_scores") },
-                                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
                                                 shape = MaterialTheme.shapes.small,
                                                 modifier = Modifier.testTag("topbar_live_button")
                                             ) {
@@ -277,7 +289,8 @@ fun PitchPulseApp(
                                                         Text(
                                                             text = "${uiState.liveMatches.size}",
                                                             style = MaterialTheme.typography.labelMedium,
-                                                            fontWeight = FontWeight.Bold
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.onErrorContainer
                                                         )
                                                     }
                                                 }
@@ -287,7 +300,11 @@ fun PitchPulseApp(
                                                 onClick = viewModel::refreshData,
                                                 modifier = Modifier.testTag("topbar_sync_button")
                                             ) {
-                                                Icon(Icons.Default.Refresh, contentDescription = "Sync with Supabase")
+                                                Icon(
+                                                    Icons.Default.Refresh,
+                                                    contentDescription = "Sync with Supabase",
+                                                    tint = MaterialTheme.colorScheme.tertiary
+                                                )
                                             }
 
                                             IconButton(
@@ -297,11 +314,18 @@ fun PitchPulseApp(
                                                 BadgedBox(
                                                     badge = {
                                                         if (uiState.unreadNotificationCount > 0) {
-                                                            Badge { Text("${uiState.unreadNotificationCount}") }
+                                                            Badge(
+                                                                containerColor = MaterialTheme.colorScheme.secondary,
+                                                                contentColor = MaterialTheme.colorScheme.onSecondary
+                                                            ) { Text("${uiState.unreadNotificationCount}") }
                                                         }
                                                     }
                                                 ) {
-                                                    Icon(Icons.Default.Notifications, contentDescription = "Notifications")
+                                                    Icon(
+                                                        Icons.Default.Notifications,
+                                                        contentDescription = "Notifications",
+                                                        tint = MaterialTheme.colorScheme.onSurface
+                                                    )
                                                 }
                                             }
 
@@ -309,14 +333,21 @@ fun PitchPulseApp(
                                                 onClick = { navController.navigate("profile") },
                                                 modifier = Modifier.testTag("topbar_profile_button")
                                             ) {
-                                                Icon(Icons.Default.AccountCircle, contentDescription = "Profile")
+                                                Icon(
+                                                    Icons.Default.AccountCircle,
+                                                    contentDescription = "Profile",
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
                                             }
                                         }
                                     )
                                 },
                                 bottomBar = {
                                     if (!useRail && isTopLevel) {
-                                        NavigationBar {
+                                        NavigationBar(
+                                            containerColor = MaterialTheme.colorScheme.surface,
+                                            tonalElevation = 6.dp
+                                        ) {
                                             primaryNavItems.forEach { item ->
                                                 val selected = when {
                                                     item.route == "home" -> currentRoute == "home"
@@ -330,7 +361,14 @@ fun PitchPulseApp(
                                                     selected = selected,
                                                     onClick = { navigateTopLevel(item.route) },
                                                     icon = { Icon(item.icon, contentDescription = item.label) },
-                                                    label = { Text(item.label, maxLines = 1) },
+                                                    label = { Text(item.label, maxLines = 1, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                                                    colors = NavigationBarItemDefaults.colors(
+                                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    ),
                                                     modifier = Modifier.testTag(item.testTag)
                                                 )
                                             }

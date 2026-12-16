@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -28,6 +32,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -47,6 +52,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,6 +66,9 @@ import com.example.ui.components.PlayerRolePill
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TeamCrestAvatar
 import com.example.ui.components.UserAvatar
+import com.example.ui.theme.FloodlightGold
+import com.example.ui.theme.PitchEmerald
+import com.example.ui.theme.TurfTeal
 import com.example.viewmodel.AppUiState
 
 private enum class PlayerAvailabilityFilter(val label: String) {
@@ -124,9 +134,26 @@ fun PlayersScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(TurfTeal.copy(alpha = 0.08f), Color.Transparent)
+                    )
+                )
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val totalCount = uiState.registeredPlayerUsers.size
+                val freeAgentCount = uiState.registeredPlayerUsers.count { it.teamId == null }
+                StatusPill(text = "$totalCount Players", color = TurfTeal)
+                StatusPill(text = "$freeAgentCount Free Agents", color = PitchEmerald)
+                if (myPendingRequests.isNotEmpty()) {
+                    StatusPill(text = "${myPendingRequests.size} Invites", color = FloodlightGold)
+                }
+            }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -328,6 +355,10 @@ fun PlayersScreen(
                     Card(
                         shape = MaterialTheme.shapes.large,
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (playerUser.teamId == null) PitchEmerald.copy(alpha = 0.35f) else TurfTeal.copy(alpha = 0.3f)
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("player_directory_card_${playerUser.id}")
@@ -531,7 +562,8 @@ fun TeamJoinRequestCard(
 ) {
     Card(
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)),
+        border = BorderStroke(1.5.dp, PitchEmerald.copy(alpha = 0.45f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("team_join_request_card_${request.id}")
