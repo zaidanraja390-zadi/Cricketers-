@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,7 @@ import com.example.data.model.UserRole
 import com.example.ui.components.CricketFormatters
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.StatusPill
+import com.example.ui.components.persistPickedImage
 import com.example.ui.theme.FloodlightGold
 import com.example.viewmodel.AppUiState
 import com.example.viewmodel.MainViewModel
@@ -218,8 +220,9 @@ private fun ChatThreadView(
     var postAsAnnouncement by remember { mutableStateOf(false) }
     var reportingMessage by remember { mutableStateOf<ChatMessageEntity?>(null) }
 
+    val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) attachedImageUri = uri.toString()
+        if (uri != null) attachedImageUri = persistPickedImage(context, uri)
     }
 
     val isCaptainOrAdmin = uiState.currentRole == UserRole.CAPTAIN || uiState.currentRole == UserRole.ADMIN

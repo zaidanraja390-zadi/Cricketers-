@@ -8,7 +8,6 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.data.local.PitchPulseDatabase
 import com.example.data.remote.configureAppCheck
 import com.example.data.repository.CricketRepository
 import com.example.data.repository.SessionManager
@@ -31,9 +30,7 @@ class MainActivity : ComponentActivity() {
                     factory = viewModelFactory {
                         initializer {
                             val app = checkNotNull(this[APPLICATION_KEY])
-                            val dao = PitchPulseDatabase.getInstance(app).dao()
-                            val sessionManager = SessionManager(app)
-                            MainViewModel(CricketRepository(dao, sessionManager))
+                            MainViewModel(CricketRepository(app, SessionManager(app)))
                         }
                     }
                 )

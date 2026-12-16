@@ -184,16 +184,22 @@ fun UserAvatar(
 }
 
 fun persistPickedImage(context: android.content.Context, uri: android.net.Uri): String {
+    val dir = java.io.File(context.filesDir, "avatars").apply { mkdirs() }
+    val file = java.io.File(dir, "media_${System.currentTimeMillis()}.jpg")
     return try {
-        val dir = java.io.File(context.filesDir, "avatars").apply { mkdirs() }
-        val file = java.io.File(dir, "avatar_${System.currentTimeMillis()}.jpg")
-        context.contentResolver.openInputStream(uri)?.use { input ->
+        val copied = context.contentResolver.openInputStream(uri)?.use { input ->
             file.outputStream().use { output ->
                 input.copyTo(output)
             }
+        } ?: 0L
+        if (copied > 0L && file.exists() && file.canRead() && file.length() > 0L) {
+            android.net.Uri.fromFile(file).toString()
+        } else {
+            file.delete()
+            uri.toString()
         }
-        if (file.exists() && file.length() > 0L) file.toURI().toString() else uri.toString()
     } catch (_: Exception) {
+        file.delete()
         uri.toString()
     }
 }

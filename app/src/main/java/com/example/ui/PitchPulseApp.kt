@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PersonSearch
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material3.Badge
@@ -42,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -52,6 +54,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -125,6 +128,7 @@ fun PitchPulseApp(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val authError by viewModel.authError.collectAsStateWithLifecycle()
+    val isSubmittingAuth by viewModel.isSubmittingAuth.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showLaunchSplash by rememberSaveable { mutableStateOf(true) }
@@ -155,6 +159,7 @@ fun PitchPulseApp(
                     AppGateState.AUTH -> {
                         AuthScreen(
                             authError = authError,
+                            isSubmitting = isSubmittingAuth,
                             onLogin = viewModel::login,
                             onRegister = viewModel::register,
                             onClearError = viewModel::clearAuthError
@@ -279,6 +284,13 @@ fun PitchPulseApp(
                                             }
 
                                             IconButton(
+                                                onClick = viewModel::refreshData,
+                                                modifier = Modifier.testTag("topbar_sync_button")
+                                            ) {
+                                                Icon(Icons.Default.Refresh, contentDescription = "Sync with Supabase")
+                                            }
+
+                                            IconButton(
                                                 onClick = { navController.navigate("notifications") },
                                                 modifier = Modifier.testTag("topbar_notifications_button")
                                             ) {
@@ -326,11 +338,40 @@ fun PitchPulseApp(
                                     }
                                 }
                             ) { innerPadding ->
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(innerPadding)
                                 ) {
+                                    if (uiState.isLoading) {
+                                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                    }
+                                    if (!uiState.errorMessage.isNullOrBlank()) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.errorContainer,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = uiState.errorMessage.orEmpty(),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                TextButton(onClick = viewModel::refreshData) {
+                                                    Text("Retry")
+                                                }
+                                                TextButton(onClick = viewModel::dismissError) {
+                                                    Text("Dismiss")
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Row(modifier = Modifier.weight(1f)) {
                                     if (useRail) {
                                         NavigationRail {
                                             primaryNavItems.forEach { item ->
@@ -568,6 +609,7 @@ fun PitchPulseApp(
                                             )
                                         }
                                     }
+                                }
                                 }
                             }
                         }

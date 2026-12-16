@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -79,6 +80,7 @@ import com.example.ui.components.PlayerRolePill
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TeamCrestAvatar
 import com.example.ui.components.TeamTitleWithBadge
+import com.example.ui.components.persistPickedImage
 import com.example.ui.theme.MonoFontFamily
 import com.example.viewmodel.AppUiState
 
@@ -505,8 +507,9 @@ fun TeamFormDialog(
     var logoColor by remember { mutableLongStateOf(existing?.logoColorHex ?: 0xFF0D4A2E) }
     var logoUri by remember { mutableStateOf(existing?.logoUri) }
 
+    val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) logoUri = uri.toString()
+        if (uri != null) logoUri = persistPickedImage(context, uri)
     }
     val palette = listOf(0xFF0D4A2E, 0xFF155E75, 0xFF7C2D12, 0xFF4C1D95, 0xFF1E3A8A, 0xFFB91C1C)
 
@@ -599,8 +602,9 @@ fun PlayerFormDialog(
     var photoUri by remember { mutableStateOf(existing?.photoUri) }
     var isScorer by remember { mutableStateOf(existing?.isAuthorizedScorer ?: false) }
 
+    val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) photoUri = uri.toString()
+        if (uri != null) photoUri = persistPickedImage(context, uri)
     }
 
     AlertDialog(

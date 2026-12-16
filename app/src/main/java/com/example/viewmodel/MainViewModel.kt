@@ -100,7 +100,10 @@ data class AppUiState(
 
 class MainViewModel(private val repository: CricketRepository) : ViewModel() {
 
-    private val _isSeeded = MutableStateFlow(false)
+    private val _isInitialized = MutableStateFlow(false)
+    private val _isSubmittingAuth = MutableStateFlow(false)
+    val isSubmittingAuth: StateFlow<Boolean> = _isSubmittingAuth.asStateFlow()
+
     private val _authError = MutableStateFlow<String?>(null)
     val authError: StateFlow<String?> = _authError.asStateFlow()
 
@@ -109,8 +112,8 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            repository.ensureSeeded()
-            _isSeeded.value = true
+            repository.ensureInitialized()
+            _isInitialized.value = true
         }
     }
 
@@ -133,15 +136,23 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         ActivitySlice(matches, stats, messages, notifications, reports)
     }
 
+    private val syncSliceFlow = combine(
+        _isInitialized,
+        repository.isSyncing,
+        repository.syncError
+    ) { initialized, syncing, error ->
+        SyncSlice(initialized, syncing, error)
+    }
+
     val uiState: StateFlow<AppUiState> = combine(
-        _isSeeded,
+        syncSliceFlow,
         coreDataFlow,
         activityDataFlow,
         repository.allTeamJoinRequests
-    ) { seeded, core, act, joinRequests ->
+    ) { sync, core, act, joinRequests ->
         AppUiState(
-            isReady = seeded,
-            isLoading = !seeded,
+            isReady = sync.isInitialized,
+            isLoading = !sync.isInitialized || sync.isSyncing,
             currentUser = core.currentUser,
             users = core.users,
             teams = core.teams,
@@ -151,7 +162,8 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
             messages = act.messages,
             notifications = act.notifications,
             reports = act.reports,
-            teamJoinRequests = joinRequests
+            teamJoinRequests = joinRequests,
+            errorMessage = sync.errorMessage
         )
     }.stateIn(
         scope = viewModelScope,
@@ -169,15 +181,24 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
     }
 
     fun dismissError() {
-        // Local Room persistence does not emit cloud stream errors
+        repository.dismissSyncError()
+    }
+
+    fun refreshData() {
+        viewModelScope.launch {
+            repository.refreshFromSupabase()
+        }
     }
 
     fun login(username: String, password: String) {
+        if (_isSubmittingAuth.value) return
         viewModelScope.launch {
+            _isSubmittingAuth.value = true
             _authError.value = null
             repository.login(username, password)
                 .onSuccess { _toastEvents.tryEmit("Welcome back, @${it.username}!") }
                 .onFailure { _authError.value = it.localizedMessage ?: "Sign in failed." }
+            _isSubmittingAuth.value = false
         }
     }
 
@@ -193,7 +214,9 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         bowlingStyle: String = "Right-arm medium",
         avatarUri: String? = null
     ) {
+        if (_isSubmittingAuth.value) return
         viewModelScope.launch {
+            _isSubmittingAuth.value = true
             _authError.value = null
             repository.register(
                 name = name,
@@ -209,6 +232,7 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
             )
                 .onSuccess { _toastEvents.tryEmit("Welcome to Cricketers, @${it.username}!") }
                 .onFailure { _authError.value = it.localizedMessage ?: "Registration failed." }
+            _isSubmittingAuth.value = false
         }
     }
 
@@ -547,5 +571,11 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
         val messages: List<ChatMessageEntity>,
         val notifications: List<NotificationEntity>,
         val reports: List<ContentReportEntity>
+    )
+
+    private data class SyncSlice(
+        val isInitialized: Boolean,
+        val isSyncing: Boolean,
+        val errorMessage: String?
     )
 }

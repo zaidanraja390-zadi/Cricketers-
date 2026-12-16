@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AlternateEmail
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.PlayerRole
 import com.example.data.model.UserRole
+import com.example.data.remote.SupabaseConfig
 import com.example.ui.components.UserAvatar
 import com.example.ui.components.persistPickedImage
 
@@ -86,6 +89,8 @@ private val bowlingOptions = listOf(
 @Composable
 fun AuthScreen(
     authError: String?,
+    isSubmitting: Boolean = false,
+    isSupabaseConfigured: Boolean = SupabaseConfig.isConfigured,
     onLogin: (String, String) -> Unit,
     onRegister: (
         name: String,
@@ -139,6 +144,35 @@ fun AuthScreen(
             HeroBannerHeader()
 
             Spacer(modifier = Modifier.height(16.dp))
+
+            if (!isSupabaseConfigured) {
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .widthIn(max = 560.dp)
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                        .testTag("supabase_setup_notice")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CloudOff,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                        Text(
+                            text = "Add SUPABASE_URL and SUPABASE_ANON_KEY in AI Studio Secrets, then run supabase/schema.sql in your Supabase SQL Editor to connect.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    }
+                }
+            }
 
             Card(
                 modifier = Modifier
@@ -247,7 +281,7 @@ fun AuthScreen(
                         value = password,
                         onValueChange = { password = it; onClearError() },
                         label = { Text("Password") },
-                        placeholder = { Text(if (isRegisterMode) "At least 4 characters" else "Enter password") },
+                        placeholder = { Text(if (isRegisterMode) "At least 6 characters" else "Enter password") },
                         leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                         trailingIcon = {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
@@ -345,7 +379,7 @@ fun AuthScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Registered players and captains are stored on this device and listed in the Players directory so captains can invite players to squads.",
+                                text = "Your email stays private. Registered profiles, teams, and join requests sync via Supabase so players and captains on any device see live updates.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(10.dp)
@@ -387,12 +421,23 @@ fun AuthScreen(
                                 onLogin(username, password)
                             }
                         },
+                        enabled = !isSubmitting,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
                             .testTag("auth_submit_button")
                     ) {
-                        Text(if (isRegisterMode) "Register & Enter Cricketers" else "Sign In")
+                        if (isSubmitting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(if (isRegisterMode) "Creating Account..." else "Signing In...")
+                        } else {
+                            Text(if (isRegisterMode) "Register & Enter Cricketers" else "Sign In")
+                        }
                     }
                 }
             }
