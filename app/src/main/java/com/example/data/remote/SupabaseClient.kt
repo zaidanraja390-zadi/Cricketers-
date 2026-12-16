@@ -212,8 +212,7 @@ class SupabaseClient {
         val payload = mapAdapter.toJson(mapOf("p_identifier" to cleanHandle))
         val req = Request.Builder()
             .url("${SupabaseConfig.restBaseUrl}/rpc/resolve_login_email")
-            .header("apikey", SupabaseConfig.anonKey)
-            .header("Authorization", "Bearer ${SupabaseConfig.anonKey}")
+            .applyAnonHeaders()
             .header("Content-Type", "application/json")
             .post(payload.toRequestBody(jsonMediaType))
             .build()
@@ -234,14 +233,22 @@ class SupabaseClient {
         val payload = mapAdapter.toJson(mapOf("p_username" to cleanHandle))
         val req = Request.Builder()
             .url("${SupabaseConfig.restBaseUrl}/rpc/is_username_available")
-            .header("apikey", SupabaseConfig.anonKey)
-            .header("Authorization", "Bearer ${SupabaseConfig.anonKey}")
+            .applyAnonHeaders()
             .header("Content-Type", "application/json")
             .post(payload.toRequestBody(jsonMediaType))
             .build()
 
         val bodyText = executeRaw(req).trim()
         bodyText.equals("true", ignoreCase = true)
+    }
+
+    private fun Request.Builder.applyAnonHeaders(): Request.Builder = apply {
+        header("apikey", SupabaseConfig.anonKey)
+        // Only legacy JWT anon keys (3 dot-separated segments) can be sent as Bearer tokens;
+        // sb_publishable_... keys must only be sent in the apikey header.
+        if (isJwtToken(SupabaseConfig.anonKey)) {
+            header("Authorization", "Bearer ${SupabaseConfig.anonKey}")
+        }
     }
 
     private fun parseSession(json: Map<String, Any?>, fallbackEmail: String = ""): SupabaseSession {
@@ -561,8 +568,10 @@ class SupabaseClient {
             ).firstOrNull { it.isNotBlank() }.orEmpty()
 
             return when {
-                code == "PGRST205" || code == "42P01" || rawMessage.contains("Could not find the table", ignoreCase = true) ->
-                    "Supabase database tables were not found. Run supabase/schema.sql in your Supabase SQL Editor first."
+                code == "PGRST205" || code == "PGRST202" || code == "42P01" ||
+                    rawMessage.contains("Could not find the table", ignoreCase = true) ||
+                    rawMessage.contains("Could not find the function", ignoreCase = true) ->
+                    "Supabase database tables or functions were not found. Run supabase/schema.sql in your Supabase SQL Editor first."
                 code == "23505" || rawMessage.contains("duplicate key", ignoreCase = true) ->
                     "This username or team name is already taken."
                 rawMessage.contains("Invalid login credentials", ignoreCase = true) ->
@@ -574,11 +583,13 @@ class SupabaseClient {
                 rawMessage.contains("Password should be at least", ignoreCase = true) ->
                     "Password must be at least 6 characters."
                 statusCode == 401 || statusCode == 403 ->
-                    if (rawMessage.isNotBlank()) rawMessage else "Authorization error ($statusCode). Check your Supabase URL/anon key and RLS policies."
+                    if (rawMessage.isNotBlank()) rawMessage else "Authorization error ($statusCode). Check your Supabase URL/key and RLS policies."
                 rawMessage.isNotBlank() -> rawMessage
                 else -> "Supabase request failed (HTTP $statusCode)."
             }
         }
+
+        internal fun isJwtToken(key: String): Boolean = key.trim().count { it == '.' } == 2
 
         internal fun readExistingFileBytes(file: File): ByteArray {
             if (!file.exists()) {

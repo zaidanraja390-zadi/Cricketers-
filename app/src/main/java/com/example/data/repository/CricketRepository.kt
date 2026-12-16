@@ -475,21 +475,14 @@ class CricketRepository(
                     "Account created! Please check $cleanEmail to confirm your email address, then sign in."
                 )
 
-            val uploadedAvatar = supabaseClient.uploadMediaIfLocal(
-                context = appContext,
-                uriString = avatarUri?.takeIf { it.isNotBlank() },
-                folder = "avatars/${session.userId}",
-                accessToken = session.accessToken
-            )
-
-            val newUser = UserEntity(
+            val baseUser = UserEntity(
                 id = session.userId,
                 name = cleanName,
                 email = cleanEmail,
                 username = cleanUsername,
                 passwordHash = "",
                 role = resolvedRole.name,
-                avatarUri = uploadedAvatar,
+                avatarUri = null,
                 location = cleanLocation,
                 playerRole = playerRole.name,
                 battingStyle = cleanBat,
@@ -497,10 +490,27 @@ class CricketRepository(
             )
 
             try {
-                supabaseClient.upsertUser(newUser, session.accessToken)
+                supabaseClient.upsertUser(baseUser, session.accessToken)
             } catch (e: Exception) {
                 supabaseClient.signOut(session.accessToken)
                 throw e
+            }
+
+            val uploadedAvatar = runCatching {
+                supabaseClient.uploadMediaIfLocal(
+                    context = appContext,
+                    uriString = avatarUri?.takeIf { it.isNotBlank() },
+                    folder = "avatars/${session.userId}",
+                    accessToken = session.accessToken
+                )
+            }.getOrNull()
+
+            val newUser = if (!uploadedAvatar.isNullOrBlank()) {
+                baseUser.copy(avatarUri = uploadedAvatar).also { updatedWithAvatar ->
+                    runCatching { supabaseClient.upsertUser(updatedWithAvatar, session.accessToken) }
+                }
+            } else {
+                baseUser
             }
 
             upsertUserInMemory(newUser)

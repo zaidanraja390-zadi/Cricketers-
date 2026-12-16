@@ -4,13 +4,28 @@ import com.example.BuildConfig
 
 object SupabaseConfig {
     val url: String
-        get() = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+        get() {
+            val raw = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+            if (raw.isBlank() || raw.contains("YOUR_PROJECT_REF", ignoreCase = true)) {
+                return raw
+            }
+            return if (raw.startsWith("https://", ignoreCase = true) || raw.startsWith("http://", ignoreCase = true)) {
+                raw
+            } else if (!raw.contains(".") && !raw.contains("/")) {
+                "https://$raw.supabase.co"
+            } else {
+                "https://$raw"
+            }
+        }
 
     val anonKey: String
         get() = BuildConfig.SUPABASE_ANON_KEY.trim()
 
+    val isJwtAnonKey: Boolean
+        get() = anonKey.count { it == '.' } == 2
+
     val isConfigured: Boolean
-        get() = url.startsWith("https://") &&
+        get() = url.startsWith("https://", ignoreCase = true) &&
             !url.contains("YOUR_PROJECT_REF", ignoreCase = true) &&
             anonKey.isNotBlank() &&
             anonKey != "SUPABASE_ANON_KEY_DEFAULT_VALUE"

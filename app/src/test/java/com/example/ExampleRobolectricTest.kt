@@ -94,6 +94,15 @@ class ExampleRobolectricTest {
         )
         assertTrue(missingTableMsg.contains("supabase/schema.sql"))
 
+        val missingRpcMsg = SupabaseClient.parseSupabaseError(
+            statusCode = 404,
+            rawBody = """{"code":"PGRST202","message":"Could not find the function public.is_username_available"}"""
+        )
+        assertTrue(missingRpcMsg.contains("supabase/schema.sql"))
+
+        assertFalse(SupabaseClient.isJwtToken("sb_publishable_example_opaque_key"))
+        assertTrue(SupabaseClient.isJwtToken("eyJhbGciOi.eyJyb2xlIjoi.c2lnbmF0dXJl"))
+
         val duplicateMsg = SupabaseClient.parseSupabaseError(
             statusCode = 409,
             rawBody = """{"code":"23505","message":"duplicate key value violates unique constraint"}"""
