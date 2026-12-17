@@ -581,6 +581,10 @@ class SupabaseClient {
                     "An account with this email already exists in Supabase."
                 rawMessage.contains("Password should be at least", ignoreCase = true) ->
                     "Password must be at least 6 characters."
+                code == "over_email_send_rate_limit" ||
+                    statusCode == 429 ||
+                    rawMessage.contains("rate limit", ignoreCase = true) ->
+                    "Supabase Auth email rate limit exceeded. In Supabase Dashboard -> Authentication -> Providers -> Email, turn OFF 'Confirm email' (or set up Custom SMTP / wait ~1 hour) and try again."
                 statusCode == 401 || statusCode == 403 ->
                     if (rawMessage.isNotBlank()) rawMessage else "Authorization error ($statusCode). Check your Supabase URL/key and RLS policies."
                 rawMessage.isNotBlank() -> rawMessage

@@ -130,6 +130,12 @@ class ExampleRobolectricTest {
             rawBody = """{"code":"23505","message":"duplicate key value violates unique constraint"}"""
         )
         assertTrue(duplicateMsg.contains("already taken"))
+
+        val rateLimitMsg = SupabaseClient.parseSupabaseError(
+            statusCode = 429,
+            rawBody = """{"code":429,"error_code":"over_email_send_rate_limit","msg":"email rate limit exceeded"}"""
+        )
+        assertTrue(rateLimitMsg.contains("Confirm email"))
     }
 
     @Test
