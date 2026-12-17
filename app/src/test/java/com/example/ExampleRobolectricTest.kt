@@ -11,6 +11,7 @@ import com.example.data.model.UserRole
 import com.example.data.remote.SupabaseClient
 import com.example.data.remote.SupabaseConfig
 import com.example.data.remote.toSupabaseDto
+import com.example.data.repository.CricketRepository
 import com.example.viewmodel.AppUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -106,7 +107,7 @@ class ExampleRobolectricTest {
 
         assertEquals(
             "https://lazpmaauhbibdulqgvoi.supabase.co",
-            SupabaseConfig.normalizeUrl("https://lazpmaauhbibdulqgvoi.supabase.co/rest/v1/")
+            SupabaseConfig.normalizeUrl(" \"https://lazpmaauhbibdulqgvoi.supabase.co/rest/v1/\" ")
         )
         assertEquals(
             "https://lazpmaauhbibdulqgvoi.supabase.co",
@@ -229,5 +230,18 @@ class ExampleRobolectricTest {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `username-only registration builds valid unique internal auth emails`() {
+        val a = CricketRepository.buildInternalAuthEmail("@Virat.Kohli")
+        val b = CricketRepository.buildInternalAuthEmail("virat_kohli")
+        val c = CricketRepository.buildInternalAuthEmail("virat.kohli")
+
+        assertEquals(c, a)
+        assertTrue(a.endsWith("@cricketers.app"))
+        assertTrue(b.endsWith("@cricketers.app"))
+        assertFalse(a == b)
+        assertFalse(a.substringBefore("@").contains("."))
     }
 }

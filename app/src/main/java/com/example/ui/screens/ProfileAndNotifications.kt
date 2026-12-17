@@ -114,9 +114,14 @@ fun ProfileScreen(
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            if (!user?.email.isNullOrBlank() && user?.email != user?.username) {
+                            val visibleEmail = user?.email?.takeIf {
+                                it.isNotBlank() &&
+                                    it != user.username &&
+                                    !it.endsWith("@cricketers.app", ignoreCase = true)
+                            }
+                            if (visibleEmail != null) {
                                 Text(
-                                    text = user?.email.orEmpty(),
+                                    text = visibleEmail,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -170,7 +175,7 @@ fun ProfileScreen(
                     )
 
                     Text(
-                        text = "Private email stays visible only to you. Your public name, @username, photo, cricket role, styles, and location appear in the Players directory.",
+                        text = "Your public name, @username, photo, cricket role, styles, and location appear in the Players directory.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

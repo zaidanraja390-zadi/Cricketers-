@@ -357,12 +357,15 @@ class CricketRepository(
     suspend fun login(identifier: String, password: String): Result<UserEntity> {
         if (!SupabaseConfig.isConfigured) {
             return Result.failure(
-                IllegalStateException("Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY in AI Studio Secrets.")
+                IllegalStateException(
+                    SupabaseConfig.configurationIssue
+                        ?: "Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY in AI Studio Secrets."
+                )
             )
         }
         val raw = identifier.trim()
         if (raw.isBlank()) {
-            return Result.failure(IllegalArgumentException("Enter your username or email."))
+            return Result.failure(IllegalArgumentException("Enter your username."))
         }
         if (password.isBlank()) {
             return Result.failure(IllegalArgumentException("Enter your password."))
@@ -409,7 +412,6 @@ class CricketRepository(
 
     suspend fun register(
         name: String,
-        email: String,
         username: String,
         password: String,
         role: UserRole,
@@ -421,18 +423,17 @@ class CricketRepository(
     ): Result<UserEntity> {
         if (!SupabaseConfig.isConfigured) {
             return Result.failure(
-                IllegalStateException("Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY in AI Studio Secrets.")
+                IllegalStateException(
+                    SupabaseConfig.configurationIssue
+                        ?: "Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY in AI Studio Secrets."
+                )
             )
         }
         val cleanName = name.trim()
-        val cleanEmail = email.trim()
         val cleanUsername = username.trim().removePrefix("@")
 
         if (cleanName.length !in 2..80) {
             return Result.failure(IllegalArgumentException("Full name must be 2–80 characters."))
-        }
-        if (cleanEmail.length !in 3..120 || !cleanEmail.contains("@") || !cleanEmail.substringAfter("@").contains(".")) {
-            return Result.failure(IllegalArgumentException("Enter a valid email address."))
         }
         if (!usernamePattern.matches(cleanUsername)) {
             return Result.failure(
@@ -443,12 +444,8 @@ class CricketRepository(
             return Result.failure(IllegalArgumentException("Password must be at least 6 characters."))
         }
 
-        val resolvedRole = when {
-            cleanEmail.equals("zaidanraja390@gmail.com", ignoreCase = true) -> UserRole.ADMIN
-            role == UserRole.CAPTAIN -> UserRole.CAPTAIN
-            else -> UserRole.PLAYER
-        }
-
+        val resolvedRole = if (role == UserRole.CAPTAIN) UserRole.CAPTAIN else UserRole.PLAYER
+        val internalAuthEmail = buildInternalAuthEmail(cleanUsername)
         val cleanLocation = location.trim().take(100)
         val cleanBat = battingStyle.trim().ifBlank { "Right-hand bat" }.take(60)
         val cleanBowl = bowlingStyle.trim().ifBlank { "Right-arm medium" }.take(60)
@@ -469,16 +466,16 @@ class CricketRepository(
                 put("bowling_style", cleanBowl)
             }
 
-            val signUpResult = supabaseClient.signUp(cleanEmail, password, metadata)
+            val signUpResult = supabaseClient.signUp(internalAuthEmail, password, metadata)
             val session = signUpResult.session
                 ?: throw IllegalStateException(
-                    "Account created! Please check $cleanEmail to confirm your email address, then sign in."
+                    "Account created, but Supabase still requires email confirmation. Turn OFF 'Confirm email' in Supabase Dashboard -> Authentication -> Sign In / Providers -> Email, then sign in."
                 )
 
             val baseUser = UserEntity(
                 id = session.userId,
                 name = cleanName,
-                email = cleanEmail,
+                email = internalAuthEmail,
                 username = cleanUsername,
                 passwordHash = "",
                 role = resolvedRole.name,
@@ -2036,6 +2033,19 @@ class CricketRepository(
                     list.map { r -> if (r.id == report.id) r.copy(status = newStatus) else r }
                 }
             }
+        }
+    }
+
+    companion object {
+        internal const val INTERNAL_AUTH_DOMAIN = "cricketers.app"
+
+        internal fun buildInternalAuthEmail(username: String): String {
+            val cleanHandle = username.trim().removePrefix("@").lowercase()
+            val alphaOnly = cleanHandle.replace(Regex("[^a-z0-9]"), "")
+                .ifBlank { "player" }
+                .take(24)
+            val hashSuffix = Integer.toHexString(cleanHandle.hashCode())
+            return "${alphaOnly}_${hashSuffix}@$INTERNAL_AUTH_DOMAIN"
         }
     }
 }

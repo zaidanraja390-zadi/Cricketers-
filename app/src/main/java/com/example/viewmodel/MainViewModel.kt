@@ -204,7 +204,6 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
 
     fun register(
         name: String,
-        email: String,
         username: String,
         password: String,
         role: UserRole,
@@ -220,7 +219,6 @@ class MainViewModel(private val repository: CricketRepository) : ViewModel() {
             _authError.value = null
             repository.register(
                 name = name,
-                email = email,
                 username = username,
                 password = password,
                 role = role,

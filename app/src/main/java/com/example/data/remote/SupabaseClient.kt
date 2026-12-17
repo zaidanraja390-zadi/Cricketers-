@@ -574,11 +574,11 @@ class SupabaseClient {
                 code == "23505" || rawMessage.contains("duplicate key", ignoreCase = true) ->
                     "This username or team name is already taken."
                 rawMessage.contains("Invalid login credentials", ignoreCase = true) ->
-                    "Incorrect email/username or password."
+                    "Incorrect username or password."
                 rawMessage.contains("Email not confirmed", ignoreCase = true) ->
-                    "Please confirm your email address in your inbox before signing in."
+                    "Supabase still has email confirmation enabled. Turn OFF 'Confirm email' in Supabase Dashboard -> Authentication -> Sign In / Providers -> Email."
                 rawMessage.contains("User already registered", ignoreCase = true) ->
-                    "An account with this email already exists in Supabase."
+                    "An account with this username already exists."
                 rawMessage.contains("Password should be at least", ignoreCase = true) ->
                     "Password must be at least 6 characters."
                 code == "over_email_send_rate_limit" ||

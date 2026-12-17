@@ -8,7 +8,7 @@ object SupabaseConfig {
         get() = normalizeUrl(BuildConfig.SUPABASE_URL)
 
     val anonKey: String
-        get() = BuildConfig.SUPABASE_ANON_KEY.trim()
+        get() = BuildConfig.SUPABASE_ANON_KEY.trim().trim('"', '\'')
 
     val isJwtAnonKey: Boolean
         get() = anonKey.count { it == '.' } == 2
@@ -38,7 +38,7 @@ object SupabaseConfig {
     const val STORAGE_BUCKET = "cricketers-media"
 
     internal fun normalizeUrl(rawUrl: String): String {
-        val raw = rawUrl.trim().trimEnd('/')
+        val raw = rawUrl.trim().trim('"', '\'').trimEnd('/')
         if (raw.isBlank() || raw.contains("YOUR_PROJECT_REF", ignoreCase = true)) {
             return raw
         }

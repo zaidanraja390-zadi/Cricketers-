@@ -31,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -106,7 +105,6 @@ fun AuthScreen(
     onLogin: (String, String) -> Unit,
     onRegister: (
         name: String,
-        email: String,
         username: String,
         password: String,
         role: UserRole,
@@ -121,7 +119,6 @@ fun AuthScreen(
     val context = LocalContext.current
     var isRegisterMode by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -309,25 +306,13 @@ fun AuthScreen(
                                 .fillMaxWidth()
                                 .testTag("register_name_input")
                         )
-
-                        OutlinedTextField(
-                            value = email,
-                            onValueChange = { email = it; onClearError() },
-                            label = { Text("Email Address") },
-                            placeholder = { Text("you@example.com") },
-                            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = TurfTeal) },
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("register_email_input")
-                        )
                     }
 
                     OutlinedTextField(
                         value = username,
                         onValueChange = { username = it; onClearError() },
-                        label = { Text(if (isRegisterMode) "Username" else "Username or Email") },
-                        placeholder = { Text(if (isRegisterMode) "Choose a username" else "Enter username or email") },
+                        label = { Text("Username") },
+                        placeholder = { Text(if (isRegisterMode) "Choose a username" else "Enter your username") },
                         leadingIcon = { Icon(Icons.Default.AlternateEmail, contentDescription = null, tint = PitchEmerald) },
                         singleLine = true,
                         modifier = Modifier
@@ -466,7 +451,7 @@ fun AuthScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Your email stays private. Profiles, teams, and join requests sync via Supabase so players and captains on any device see live updates.",
+                                text = "Register with just your @username and password. Profiles, teams, and join requests sync via Supabase so players and captains on any device see live updates.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier.padding(10.dp)
@@ -494,7 +479,6 @@ fun AuthScreen(
                             if (isRegisterMode) {
                                 onRegister(
                                     name,
-                                    email,
                                     username,
                                     password,
                                     selectedRole,
