@@ -137,6 +137,12 @@ class ExampleRobolectricTest {
             rawBody = """{"code":429,"error_code":"over_email_send_rate_limit","msg":"email rate limit exceeded"}"""
         )
         assertTrue(rateLimitMsg.contains("Confirm email"))
+
+        val signupsDisabledMsg = SupabaseClient.parseSupabaseError(
+            statusCode = 422,
+            rawBody = """{"code":422,"error_code":"signup_disabled","msg":"Signups not allowed for this instance"}"""
+        )
+        assertTrue(signupsDisabledMsg.contains("Allow new users to sign up"))
     }
 
     @Test

@@ -581,6 +581,9 @@ class SupabaseClient {
                     "An account with this username already exists."
                 rawMessage.contains("Password should be at least", ignoreCase = true) ->
                     "Password must be at least 6 characters."
+                rawMessage.contains("Signups not allowed", ignoreCase = true) ||
+                    code == "signup_disabled" ->
+                    "New user signups are turned off in Supabase. In Supabase Dashboard -> Authentication -> Sign In / Providers, turn ON 'Allow new users to sign up' (and keep 'Confirm email' OFF under Email) and click Save."
                 code == "over_email_send_rate_limit" ||
                     statusCode == 429 ||
                     rawMessage.contains("rate limit", ignoreCase = true) ->
